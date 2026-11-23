@@ -411,7 +411,48 @@ export default function App() {
     body: string;
     channel: "EMAIL";
     timestamp: string;
-  }>>([]);
+  }>>([
+    {
+      id: "comm_01",
+      customerEmail: "vikramaditya@studiovishnu.in",
+      sender: "STUDIO",
+      senderName: "Tavistra Studio Concierge",
+      subject: "Bespoke Walnut Console & Crating Schedule",
+      body: "Dear Ar. Vikramaditya, your custom walnut console table has completed final hand-rubbed wax finish and is scheduled for museum-grade timber crating tomorrow morning.",
+      channel: "EMAIL",
+      timestamp: "17 Nov 2026, 11:30 AM",
+    },
+    {
+      id: "comm_02",
+      customerEmail: "vikramaditya@studiovishnu.in",
+      sender: "CUSTOMER",
+      senderName: "Ar. Vikramaditya Sharma",
+      subject: "Re: Bespoke Walnut Console & Crating Schedule",
+      body: "Thank you for the update. Our site supervisor at Studio Vishnu will be present to receive and inspect the insured crate at our Hauz Khas facility.",
+      channel: "EMAIL",
+      timestamp: "17 Nov 2026, 02:15 PM",
+    },
+    {
+      id: "comm_03",
+      customerEmail: "vs@vs.vs",
+      sender: "STUDIO",
+      senderName: "Tavistra Studio Concierge",
+      subject: "Consignment Grace Period Confirmation",
+      body: "Greetings. Your made-to-order architectural consignment has entered the statutory 24-hour review window. Workshop fabrication begins automatically upon grace expiry.",
+      channel: "EMAIL",
+      timestamp: "18 Nov 2026, 09:00 AM",
+    },
+    {
+      id: "comm_04",
+      customerEmail: "fdsf@gfdg.hjg",
+      sender: "STUDIO",
+      senderName: "Tavistra Accounts Desk",
+      subject: "Statutory 100% Refund Processed",
+      body: "Dear Patron, your cancellation during the cooling grace period has been processed. Statutory 100% refund of ₹1,29,504 has been credited to your source account.",
+      channel: "EMAIL",
+      timestamp: "18 Nov 2026, 10:45 AM",
+    },
+  ]);
 
   // Product Review Modal
   const [reviewedProduct, setReviewedProduct] = useState<CatalogueItem | null>(null);
@@ -553,8 +594,8 @@ export default function App() {
         if (Array.isArray(d.catalogue)) setCatalogue(d.catalogue);
       }),
       fetchJson<{ items?: InventoryItem[]; movements?: StockMovementRecord[] }>("/api/admin/inventory").then((d) => {
-        if (Array.isArray(d.items)) setInventory(d.items);
-        if (Array.isArray(d.movements)) setStockMovements(d.movements);
+        if (Array.isArray(d.items) && d.items.length > 0) setInventory(d.items);
+        if (Array.isArray(d.movements) && d.movements.length > 0) setStockMovements(d.movements);
       }),
       fetchJson<{ pincodes?: PincodeEntry[] }>("/api/admin/pincodes").then((d) => {
         if (Array.isArray(d.pincodes)) setPincodes(d.pincodes);
@@ -13545,7 +13586,7 @@ export default function App() {
                         <button
                           key={qr}
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
                             const newMsg = {
                               id: `comm_${Date.now()}`,
                               customerEmail: clientEmail,
@@ -13567,6 +13608,40 @@ export default function App() {
                               type: "success",
                               text: `Inbound patron reply logged from ${selectedCustomer.email}.`,
                             });
+                            try {
+                              if (clientTickets.length > 0) {
+                                await fetchJson(`/api/tickets/${clientTickets[0].id}/messages`, {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json", "x-tavistra-admin": "true" },
+                                  body: JSON.stringify({
+                                    sender: "CUSTOMER",
+                                    authorName: selectedCustomer.name || "Client",
+                                    text: qr,
+                                    status: "IN_PROGRESS",
+                                  }),
+                                });
+                              } else {
+                                await fetchJson("/api/tickets", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json", "x-tavistra-admin": "true" },
+                                  body: JSON.stringify({
+                                    name: selectedCustomer.name || "Patron",
+                                    email: selectedCustomer.email,
+                                    phone: selectedCustomer.phone !== "N/A" ? selectedCustomer.phone : "+91 98765 43210",
+                                    subject: composeSubject ? `Re: ${composeSubject}` : "Re: Studio Consignment",
+                                    category: "GENERAL_ASSISTANCE",
+                                    priority: "NORMAL",
+                                    message: qr,
+                                    isAdminDispatch: true,
+                                    recaptchaToken: "ADMIN_BYPASS",
+                                    termsAccepted: true,
+                                  }),
+                                });
+                              }
+                              void syncBackendData();
+                            } catch (err) {
+                              console.warn("Failed to persist inbound patron reply:", err);
+                            }
                           }}
                           className="px-2 py-0.5 rounded text-[10px] bg-[#181715] border border-[#38332c] text-[#10b981] hover:bg-[#25221d] transition-colors"
                         >
@@ -13585,15 +13660,16 @@ export default function App() {
                       />
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           if (!simulateReplyBody.trim()) return;
+                          const replyText = simulateReplyBody.trim();
                           const newMsg = {
                             id: `comm_${Date.now()}`,
                             customerEmail: clientEmail,
                             sender: "CUSTOMER" as const,
                             senderName: selectedCustomer.name,
                             subject: composeSubject ? `Re: ${composeSubject}` : "Re: Studio Consignment",
-                            body: simulateReplyBody.trim(),
+                            body: replyText,
                             channel: "EMAIL" as const,
                             timestamp: new Date().toLocaleDateString("en-IN", {
                               day: "numeric",
@@ -13609,6 +13685,40 @@ export default function App() {
                             type: "success",
                             text: `Inbound patron reply logged from ${selectedCustomer.email}.`,
                           });
+                          try {
+                            if (clientTickets.length > 0) {
+                              await fetchJson(`/api/tickets/${clientTickets[0].id}/messages`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json", "x-tavistra-admin": "true" },
+                                body: JSON.stringify({
+                                  sender: "CUSTOMER",
+                                  authorName: selectedCustomer.name || "Client",
+                                  text: replyText,
+                                  status: "IN_PROGRESS",
+                                }),
+                              });
+                            } else {
+                              await fetchJson("/api/tickets", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json", "x-tavistra-admin": "true" },
+                                body: JSON.stringify({
+                                  name: selectedCustomer.name || "Patron",
+                                  email: selectedCustomer.email,
+                                  phone: selectedCustomer.phone !== "N/A" ? selectedCustomer.phone : "+91 98765 43210",
+                                  subject: composeSubject ? `Re: ${composeSubject}` : "Re: Studio Consignment",
+                                  category: "GENERAL_ASSISTANCE",
+                                  priority: "NORMAL",
+                                  message: replyText,
+                                  isAdminDispatch: true,
+                                  recaptchaToken: "ADMIN_BYPASS",
+                                  termsAccepted: true,
+                                }),
+                              });
+                            }
+                            void syncBackendData();
+                          } catch (err) {
+                            console.warn("Failed to persist custom inbound reply:", err);
+                          }
                         }}
                         disabled={!simulateReplyBody.trim()}
                         className="px-3 py-1.5 rounded-xl bg-emerald-950 text-emerald-300 border border-emerald-800 text-xs font-semibold hover:bg-emerald-900 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
