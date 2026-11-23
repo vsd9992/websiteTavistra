@@ -115,11 +115,13 @@ This created undesired, disruptive navigation away from the staff member's worki
   - **Read-Only Markdown Sourced Specs:** Eliminated inline editing for price and description in Catalogue Review Modal; displayed as authoritative read-only architectural specs with markdown source indicators.
   - **Guest Buyer Registry Integration (`/api/admin/customers`):** Extended customer endpoint to query and group guest orders (`userId: null`) by checkout email, surfacing guest buyers, their delivery addresses, order history, and lifetime spend in the Customer Directory.
   - **Stale Mock Data Purge (`data.ts`):** Cleaned static mock arrays to initial empty fallbacks, ensuring PostgreSQL backend remains the single source of truth and eliminating contradictory counts on boot.
+  - **Catalogue & Inventory Live Stock Synchronization:** Wired `handleAdjustStock` to immediately update `catalogue` state (`availableStock` and variant `stock`) alongside `inventory` state so both sub-tabs show identical live numbers in real time without requiring page reload.
+  - **Tactile Clear Filter Labels across Interactive Charts:** Implemented clear filter label banners (`Filtered by: ... · Clear Filter ✕`) across Consignments, Workshop Queue, Fulfillment/Dispatch, Customer Directory, and Physical Inventory charts, allowing one-click filter resets directly inside chart cards.
 
 ---
 
 ## 3. Verification Criteria
 1. All inspected modals stack cleanly without backdrop glitches or layout shifts.
 2. Closing child inspection modals restores exact prior scroll position and parent modal state.
-3. Zero TypeScript or Vite bundling errors (`tsc && vite build` built clean in 2.69s).
+3. Zero TypeScript or Vite bundling errors (`tsc && vite build` built clean in 2.34s).
 4. Live verified on `devMachine` (`192.168.1.100:3002` Admin and `:3001` Storefront returning HTTP 200).
