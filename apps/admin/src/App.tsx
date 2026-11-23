@@ -10,7 +10,6 @@ import {
   INITIAL_AUDIT_LOGS,
   INITIAL_INVENTORY,
   INITIAL_STOCK_MOVEMENTS,
-  INITIAL_RMAS,
   AdminOrder,
   BulkInquiry,
   SupportTicket,
@@ -22,7 +21,6 @@ import {
   AuditEntry,
   InventoryItem,
   StockMovementRecord,
-  ReturnRmaItem,
 } from "./data";
 import { LogisticsTab } from "./components/LogisticsTab";
 import { ThemeSwitcher } from "./components/ThemeSwitcher";
@@ -141,7 +139,6 @@ export default function App() {
   const [auditLogs, setAuditLogs] = useState<AuditEntry[]>(INITIAL_AUDIT_LOGS);
   const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
   const [stockMovements, setStockMovements] = useState<StockMovementRecord[]>(INITIAL_STOCK_MOVEMENTS);
-  const [rmas, setRmas] = useState<ReturnRmaItem[]>(INITIAL_RMAS);
   const [proposals, setProposals] = useState<AdminProposal[]>([]);
 
   // Proposal modal state
@@ -303,7 +300,6 @@ export default function App() {
   const [dispatchPipelineView, setDispatchPipelineView] = useState<"READY_ONLY" | "FULL_PIPELINE">("READY_ONLY");
 
   // Standalone Inventory & Stock Management State
-  const [inventorySubTab, setInventorySubTab] = useState<"LEDGER" | "RMAS">("LEDGER");
   const [inventorySearch, setInventorySearch] = useState("");
   const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState("ALL");
   const [inventoryStockFilter, setInventoryStockFilter] = useState<"ALL" | "LOW_STOCK" | "OUT_OF_STOCK" | "HEALTHY">("ALL");
@@ -345,24 +341,14 @@ export default function App() {
   const [thresholdMinInput, setThresholdMinInput] = useState<number>(2);
   const [thresholdMaxInput, setThresholdMaxInput] = useState<number>(50);
 
-  // Returns, Refunds & RMA State
-  const [rmaModalOrder, setRmaModalOrder] = useState<AdminOrder | null>(null);
-  const [rmaSearchQuery, setRmaSearchQuery] = useState("");
-  const [rmaStatusFilter, setRmaStatusFilter] = useState<string>("ALL");
-  const [createRmaForm, setCreateRmaForm] = useState<{
-    trackType: "GRACE_COOLING" | "TRANSIT_DAMAGE" | "STATUTORY_DEFECT";
-    reasonNotes: string;
-    reverseCarrier: string;
-    refundMethod: "GATEWAY" | "BANK_NEFT";
-  }>({
-    trackType: "GRACE_COOLING",
-    reasonNotes: "",
-    reverseCarrier: "Blue Dart Return Freight",
-    refundMethod: "GATEWAY",
-  });
-  const [inspectRmaModal, setInspectRmaModal] = useState<ReturnRmaItem | null>(null);
-  const [creditNoteModal, setCreditNoteModal] = useState<ReturnRmaItem | null>(null);
-  const [isProcessingRma, setIsProcessingRma] = useState(false);
+  // Centralized Order Cancellation, Refund & Statutory Credit Note State
+  const [cancelOrderModal, setCancelOrderModal] = useState<AdminOrder | null>(null);
+  const [cancelOrderReason, setCancelOrderReason] = useState<string>(
+    "Statutory 7-day grace cooling cancellation (100% Pre-Production Refund)"
+  );
+  const [cancelOrderUtr, setCancelOrderUtr] = useState<string>("");
+  const [cancelOrderGateway, setCancelOrderGateway] = useState<"PHONEPE_REFUND" | "BANK_NEFT_DIRECT">("PHONEPE_REFUND");
+  const [isCancellingOrder, setIsCancellingOrder] = useState<boolean>(false);
 
   // Backup, Disaster Recovery & Maintenance State
   const [isGeneratingBackup, setIsGeneratingBackup] = useState(false);
@@ -1446,42 +1432,14 @@ export default function App() {
     }
   }, [inventory, inventoryDonutView, inventoryDonutMetric]);
 
-  // Returns, Refunds & RMA Memos
-  const filteredRmas = useMemo(() => {
-    return rmas.filter((rma) => {
-      if (rmaStatusFilter !== "ALL" && rma.status !== rmaStatusFilter) return false;
-      if (rmaSearchQuery.trim()) {
-        const q = rmaSearchQuery.toLowerCase();
-        const matches =
-          rma.rmaNumber.toLowerCase().includes(q) ||
-          rma.orderNumber.toLowerCase().includes(q) ||
-          rma.customerName.toLowerCase().includes(q) ||
-          rma.customerEmail.toLowerCase().includes(q) ||
-          rma.productTitle.toLowerCase().includes(q) ||
-          rma.sku.toLowerCase().includes(q) ||
-          (rma.creditNoteNumber && rma.creditNoteNumber.toLowerCase().includes(q)) ||
-          (rma.reverseAwbNumber && rma.reverseAwbNumber.toLowerCase().includes(q));
-        if (!matches) return false;
-      }
-      return true;
-    });
-  }, [rmas, rmaStatusFilter, rmaSearchQuery]);
-
-  const rmaKpis = useMemo(() => {
-    const totalCount = rmas.length;
-    const pendingCount = rmas.filter((r) => r.status === "REQUESTED" || r.status === "REVERSE_AWB_ISSUED").length;
-    const settledCount = rmas.filter((r) => r.status === "REFUND_PROCESSED").length;
-    const totalRefundedRupees = rmas
-      .filter((r) => r.status === "REFUND_PROCESSED")
-      .reduce((acc, r) => acc + r.amountRupees, 0);
-
-    return {
-      totalCount,
-      pendingCount,
-      settledCount,
-      totalRefundedRupees,
-    };
-  }, [rmas]);
+  // Statutory Indian GST Rule 53 Credit Note derivation
+  const deriveCreditNoteNumber = (orderNumber: string, date?: string | Date): string => {
+    const d = date ? new Date(date) : new Date();
+    const year = isNaN(d.getFullYear()) ? new Date().getFullYear() : d.getFullYear();
+    const digits = orderNumber.replace(/\D/g, "");
+    const suffix = digits.slice(-4) || orderNumber;
+    return `TAV-CN-${year}-${suffix}`;
+  };
 
   const getStorefrontUrl = (path: string) => {
     const origin =
@@ -2619,10 +2577,12 @@ export default function App() {
   };
 
   // Cancel order pre-production / pre-dispatch (100% refund)
-  const handleCancelOrder = async (orderId: string) => {
-    if (!confirm("Are you sure you want to process a 100% full pre-production refund cancellation?")) {
-      return;
-    }
+  const handleCancelOrder = async (
+    orderId: string,
+    reason?: string,
+    refundUtr?: string,
+    refundGateway?: string
+  ) => {
     setActionFeedback(null);
     if (!isActionPermitted(currentStaff.role, "ORDER_CANCEL")) {
       setActionFeedback({
@@ -2631,6 +2591,7 @@ export default function App() {
       });
       return;
     }
+    setIsCancellingOrder(true);
     const target = orders.find((o) => o.id === orderId);
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
@@ -2639,6 +2600,9 @@ export default function App() {
         body: JSON.stringify({
           action: "CANCEL_ORDER",
           staffName: currentStaff.name,
+          refundReference: refundUtr?.trim() || undefined,
+          refundGateway: refundGateway || "PHONEPE_REFUND",
+          refundNotes: reason || "100% pre-production / pre-dispatch statutory refund.",
         }),
       });
       const data = await res.json();
@@ -2653,18 +2617,39 @@ export default function App() {
         "ORDER_CANCELLED_REFUND",
         "Order",
         target?.orderNumber || orderId,
-        `Processed 100% pre-production refund (₹${(target?.amountPaidRupees || 0).toLocaleString("en-IN")}).`
+        `Processed 100% pre-production refund (₹${(target?.amountPaidRupees || 0).toLocaleString("en-IN")}). Reason: ${reason || "Statutory cancellation"}`
       );
       setActionFeedback({
         type: "success",
-        text: data.message || `Order ${target?.orderNumber || orderId} cancelled cleanly.`,
+        text: data.message || `Order ${target?.orderNumber || orderId} cancelled cleanly. 100% refund recorded.`,
       });
+      setCancelOrderModal(null);
+      if (selectedOrder && selectedOrder.id === orderId) {
+        setSelectedOrder((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: "CANCELLED" as any,
+                balanceDueRupees: 0,
+                refund: {
+                  amountRupees: prev.amountPaidRupees,
+                  reference: refundUtr?.trim() || "REF-COMPLETED",
+                  gateway: refundGateway || "PHONEPE_REFUND",
+                  status: "COMPLETED",
+                  verifiedAt: "Just now",
+                },
+              }
+            : null
+        );
+      }
       await syncBackendData();
     } catch (err) {
       setActionFeedback({
         type: "error",
         text: `Backend cancel failed: ${(err as Error).message}`,
       });
+    } finally {
+      setIsCancellingOrder(false);
     }
   };
 
@@ -3426,187 +3411,6 @@ export default function App() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-  };
-
-  // Create RMA / Return Request Handler
-  const handleCreateRma = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!rmaModalOrder) return;
-    if (!isActionPermitted(currentStaff.role, "ORDER_REFUND_MANAGE")) {
-      alert(`Unauthorized: Role '${currentStaff.role}' cannot process RMAs and refunds.`);
-      return;
-    }
-
-    setIsProcessingRma(true);
-    const order = rmaModalOrder;
-    const currentYear = new Date().getFullYear();
-    const rmaSeq = Math.floor(1000 + Math.random() * 9000);
-    const rmaNumber = `RMA-${currentYear}-${rmaSeq}`;
-    const creditNoteNumber = `CN-${currentYear}-${Math.floor(100 + Math.random() * 900)}`;
-
-    const isGraceCooling = createRmaForm.trackType === "GRACE_COOLING";
-    const status = isGraceCooling ? ("REFUND_PROCESSED" as const) : ("REVERSE_AWB_ISSUED" as const);
-    const utr = isGraceCooling
-      ? `CMS${Date.now().toString().slice(-8)}`
-      : undefined;
-
-    const newRma: ReturnRmaItem = {
-      id: `rma_${Date.now()}`,
-      rmaNumber,
-      orderId: order.id,
-      orderNumber: order.orderNumber,
-      customerName: order.customerName,
-      customerEmail: order.email,
-      customerPhone: order.phone,
-      productTitle: order.items[0]?.name || "Bespoke Architectural Consignment",
-      sku: "TAV-ED-001",
-      amountRupees: order.amountPaidRupees,
-      trackType: createRmaForm.trackType,
-      status,
-      reverseCarrier: isGraceCooling ? undefined : createRmaForm.reverseCarrier,
-      reverseAwbNumber: isGraceCooling ? undefined : `REV-${Math.floor(1000000 + Math.random() * 9000000)}`,
-      creditNoteNumber,
-      refundUtr: utr,
-      gatewayRefundId: isGraceCooling ? `PHONEPE_RF_${Date.now().toString().slice(-7)}` : undefined,
-      inspectionVerdict: isGraceCooling ? "RESTOCK_TO_INVENTORY" : undefined,
-      inspectionNotes: createRmaForm.reasonNotes.trim() || undefined,
-      createdAt: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-      resolvedAt: isGraceCooling
-        ? new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
-        : undefined,
-    };
-
-    setRmas((prev) => [newRma, ...prev]);
-
-    // Update order status
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === order.id
-          ? {
-              ...o,
-              status: isGraceCooling ? "REFUNDED" : "CANCELLED",
-              refund: {
-                amountRupees: order.amountPaidRupees,
-                status: isGraceCooling ? "SETTLED" : "PENDING_REVERSE_INTAKE",
-                gateway: createRmaForm.refundMethod === "GATEWAY" ? "PHONEPE_REFUND" : "BANK_NEFT_DIRECT",
-                reference: utr || `RMA-${rmaNumber}`,
-                verifiedAt: isGraceCooling ? "Verified Live" : "Pending Intake",
-                notes: `RMA: ${rmaNumber} · Credit Note: ${creditNoteNumber}`,
-              },
-            }
-          : o
-      )
-    );
-
-    if (selectedOrder?.id === order.id) {
-      setSelectedOrder((prev) =>
-        prev
-          ? {
-              ...prev,
-              status: isGraceCooling ? "REFUNDED" : "CANCELLED",
-              refund: {
-                amountRupees: order.amountPaidRupees,
-                status: isGraceCooling ? "SETTLED" : "PENDING_REVERSE_INTAKE",
-                gateway: createRmaForm.refundMethod === "GATEWAY" ? "PHONEPE_REFUND" : "BANK_NEFT_DIRECT",
-                reference: utr || `RMA-${rmaNumber}`,
-                verifiedAt: isGraceCooling ? "Verified Live" : "Pending Intake",
-                notes: `RMA: ${rmaNumber} · Credit Note: ${creditNoteNumber}`,
-              },
-            }
-          : null
-      );
-    }
-
-    logAuditAction(
-      "RMA_CREATED",
-      "ReturnRma",
-      rmaNumber,
-      `Track: ${createRmaForm.trackType} for ${order.orderNumber}. Amount: ₹${order.amountPaidRupees.toLocaleString("en-IN")}. Credit Note: ${creditNoteNumber}`
-    );
-
-    setIsProcessingRma(false);
-    setRmaModalOrder(null);
-    setActionFeedback({
-      type: "success",
-      text: `RMA ${rmaNumber} generated with Rule 53 Credit Note ${creditNoteNumber}.`,
-    });
-  };
-
-  // Record Studio Intake Inspection & Finalize Refund
-  const handleRecordRmaInspection = (
-    rmaId: string,
-    verdict: "RESTOCK_TO_INVENTORY" | "RE_MACHINE_OR_POLISH" | "SCRAP_TO_FOUNDRY",
-    notes: string,
-    utr: string
-  ) => {
-    if (!isActionPermitted(currentStaff.role, "ORDER_REFUND_MANAGE")) {
-      alert(`Unauthorized: Role '${currentStaff.role}' cannot finalize RMA inspections.`);
-      return;
-    }
-
-    const rma = rmas.find((r) => r.id === rmaId);
-    if (!rma) return;
-
-    const refundUtr = utr.trim() || `CMS${Date.now().toString().slice(-8)}`;
-    const updatedRma: ReturnRmaItem = {
-      ...rma,
-      status: "REFUND_PROCESSED",
-      inspectionVerdict: verdict,
-      inspectionNotes: notes,
-      refundUtr,
-      resolvedAt: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-    };
-
-    setRmas((prev) => prev.map((r) => (r.id === rmaId ? updatedRma : r)));
-
-    // If restock, increase matching inventory item
-    if (verdict === "RESTOCK_TO_INVENTORY") {
-      setInventory((prev) =>
-        prev.map((item) => {
-          if (item.sku === rma.sku || item.productName.toLowerCase().includes(rma.productTitle.toLowerCase())) {
-            const nextOnHand = item.onHandStock + 1;
-            const nextAvail = nextOnHand - item.reservedStock;
-            return { ...item, onHandStock: nextOnHand, availableStock: nextAvail };
-          }
-          return item;
-        })
-      );
-
-      const movement: StockMovementRecord = {
-        id: `sm_ret_${Date.now()}`,
-        inventoryId: rma.id,
-        sku: rma.sku,
-        productName: rma.productTitle,
-        type: "RETURN_RESTOCK",
-        quantity: 1,
-        balanceAfter: 1,
-        referenceId: rma.rmaNumber,
-        notes: `Restocked after RMA intake inspection: ${notes}`,
-        staffName: currentStaff.name,
-        timestamp:
-          new Date().toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          }) + " IST",
-      };
-      setStockMovements((prev) => [movement, ...prev]);
-    }
-
-    logAuditAction(
-      "RMA_INSPECTION_RECORDED",
-      "ReturnRma",
-      rma.rmaNumber,
-      `Verdict: ${verdict}. Refund UTR: ${refundUtr}. Notes: ${notes}`
-    );
-
-    setInspectRmaModal(null);
-    setActionFeedback({
-      type: "success",
-      text: `RMA ${rma.rmaNumber} settled with verdict ${verdict}. Refund UTR ${refundUtr} recorded.`,
-    });
   };
 
   // Workflow Stage Gate 1: Release to Workshop Casting
@@ -6468,15 +6272,27 @@ export default function App() {
                                     Quote: {order.quoteNumber} ↗
                                   </a>
                                 )}
-                                <a
-                                  href={getStorefrontUrl(`/orders/${order.id}/invoice`)}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-block px-1.5 py-0.5 rounded text-[9px] font-medium bg-[#1e1c19] text-[#a8a093] hover:text-[#c59b6d] border border-[#38332c] transition-colors"
-                                  title="View official studio tax invoice on storefront"
-                                >
-                                  Invoice ↗
-                                </a>
+                                {isCancelled ? (
+                                  <a
+                                    href={getStorefrontUrl(`/orders/${order.id}/invoice?contact=${encodeURIComponent(order.email || "")}`)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-800 hover:bg-emerald-900 transition-colors"
+                                    title="View official statutory GST Rule 53 Tax Credit Note"
+                                  >
+                                    Rule 53 CN 📄
+                                  </a>
+                                ) : (
+                                  <a
+                                    href={getStorefrontUrl(`/orders/${order.id}/invoice?contact=${encodeURIComponent(order.email || "")}`)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-block px-1.5 py-0.5 rounded text-[9px] font-medium bg-[#1e1c19] text-[#a8a093] hover:text-[#c59b6d] border border-[#38332c] transition-colors"
+                                    title="View official studio tax invoice on storefront"
+                                  >
+                                    Invoice ↗
+                                  </a>
+                                )}
                               </div>
                             </td>
 
@@ -6613,6 +6429,43 @@ export default function App() {
                                 )}
 
                                 {/* Inspect Details Button */}
+                                {/* Direct Credit Note Action for Cancelled Orders */}
+                                {isCancelled && (
+                                  <a
+                                    href={getStorefrontUrl(`/orders/${order.id}/invoice?contact=${encodeURIComponent(order.email || "")}`)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] font-semibold transition-colors flex items-center gap-1 shrink-0"
+                                    title="Open and print statutory Rule 53 GST Credit Note"
+                                  >
+                                    <span>Rule 53 CN</span>
+                                    <span>📄</span>
+                                  </a>
+                                )}
+
+                                {/* Cancel & 100% Refund Button for Eligible Orders */}
+                                {!isCancelled &&
+                                  order.status !== "DISPATCHED" &&
+                                  order.status !== "DELIVERED" &&
+                                  isActionPermitted(currentStaff.role, "ORDER_CANCEL") && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCancelOrderModal(order);
+                                        setCancelOrderReason(
+                                          order.mode === "MADE_TO_ORDER"
+                                            ? "Statutory 7-day grace cooling cancellation (100% Pre-Production Refund)"
+                                            : "Client requested design change / alteration (Consignment Re-brief)"
+                                        );
+                                        setCancelOrderUtr("");
+                                        setCancelOrderGateway("PHONEPE_REFUND");
+                                      }}
+                                      className="px-2 py-1 rounded-lg bg-red-950/50 hover:bg-red-900/70 text-red-300 border border-red-800/60 text-[11px] font-semibold transition-colors shrink-0"
+                                      title="Cancel consignment and process 100% pre-production refund"
+                                    >
+                                      Cancel ✕
+                                    </button>
+                                  )}
                                 <button
                                   type="button"
                                   onClick={() => setSelectedOrder(order)}
@@ -8079,54 +7932,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Sub-Tab Switcher: Physical Stock Ledger vs Returns & RMAs */}
-            <div className="flex items-center gap-2 border-b border-[#38332c] pb-3">
-              <button
-                type="button"
-                onClick={() => setInventorySubTab("LEDGER")}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 ${
-                  inventorySubTab === "LEDGER"
-                    ? "bg-[#c59b6d] text-[#181715] shadow-xs"
-                    : "bg-[#24211d] text-[#a8a093] hover:text-white border border-[#38332c]"
-                }`}
-              >
-                <span>📦 Physical Stock Ledger</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                    inventorySubTab === "LEDGER" ? "bg-[#181715]/20 text-[#181715]" : "bg-[#2a2722] text-[#c59b6d]"
-                  }`}
-                >
-                  {inventory.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setInventorySubTab("RMAS")}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors flex items-center gap-2 ${
-                  inventorySubTab === "RMAS"
-                    ? "bg-[#c59b6d] text-[#181715] shadow-xs"
-                    : "bg-[#24211d] text-[#a8a093] hover:text-white border border-[#38332c]"
-                }`}
-              >
-                <span>↩ Returns, RMAs &amp; Credit Notes</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                    inventorySubTab === "RMAS" ? "bg-[#181715]/20 text-[#181715]" : "bg-[#2a2722] text-[#c59b6d]"
-                  }`}
-                >
-                  {rmas.length}
-                </span>
-                {rmaKpis.pendingCount > 0 && (
-                  <span
-                    className="h-2 w-2 rounded-full bg-amber-400 animate-pulse"
-                    title={`${rmaKpis.pendingCount} returns pending intake`}
-                  />
-                )}
-              </button>
-            </div>
-
-            {inventorySubTab === "LEDGER" ? (
-              <>
                 {/* 4 Top KPI Pulse Cards */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
@@ -8598,227 +8403,6 @@ export default function App() {
                     </table>
                   </div>
                 </div>
-              </>
-            ) : (
-              /* Returns, RMAs & Credit Notes Workbench */
-              <div className="space-y-6">
-                {/* 4 RMA KPI Cards */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-                    <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">Total Return RMAs</span>
-                    <span className="text-2xl font-mono font-bold text-white mt-1 block">
-                      {rmaKpis.totalCount} Cases
-                    </span>
-                    <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
-                      <span>Statutory Tracked</span>
-                      <span className="text-[#c59b6d] font-medium">Logged</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-                    <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">Pending Studio Intake</span>
-                    <span className={`text-2xl font-mono font-bold mt-1 block ${
-                      rmaKpis.pendingCount > 0 ? "text-amber-400" : "text-white"
-                    }`}>
-                      {rmaKpis.pendingCount} Returns
-                    </span>
-                    <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
-                      <span>In Transit / Inspection</span>
-                      <span className="text-amber-400 font-medium">{rmaKpis.pendingCount > 0 ? "Action Required" : "Clear"}</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-                    <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">Refunds Settled</span>
-                    <span className="text-2xl font-mono font-bold text-emerald-400 mt-1 block">
-                      {rmaKpis.settledCount} Resolved
-                    </span>
-                    <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
-                      <span>Statutory Rule 53</span>
-                      <span className="text-emerald-400 font-medium">Credit Notes Issued</span>
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-                    <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">Total Refund Outflow</span>
-                    <span className="text-2xl font-mono font-bold text-white mt-1 block">
-                      {formatPrice(rmaKpis.totalRefundedRupees)}
-                    </span>
-                    <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
-                      <span>ITC Reversal Ready</span>
-                      <span className="text-emerald-400 font-medium">Verified UTRs</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* RMA Filter Toolbar & Action */}
-                <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c] flex flex-col md:flex-row items-center justify-between gap-3">
-                  <div className="flex flex-1 items-center gap-3 w-full md:w-auto">
-                    <input
-                      type="text"
-                      placeholder="Search RMA #, Order #, Patron, SKU, CN #..."
-                      value={rmaSearchQuery}
-                      onChange={(e) => setRmaSearchQuery(e.target.value)}
-                      className="w-full md:w-80 rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-xs text-white placeholder-[#787165] focus:outline-none focus:border-[#c59b6d]"
-                    />
-                    <select
-                      value={rmaStatusFilter}
-                      onChange={(e) => setRmaStatusFilter(e.target.value)}
-                      className="rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-xs text-white focus:outline-none focus:border-[#c59b6d]"
-                    >
-                      <option value="ALL">All Statuses</option>
-                      <option value="REQUESTED">Requested (New)</option>
-                      <option value="REVERSE_AWB_ISSUED">Reverse In-Transit</option>
-                      <option value="INTAKE_INSPECTED">Intake Inspected</option>
-                      <option value="REFUND_PROCESSED">Refund Settled</option>
-                      <option value="REJECTED">Rejected</option>
-                    </select>
-                  </div>
-
-                  {orders.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRmaModalOrder(orders[0]);
-                        setCreateRmaForm({
-                          trackType: "GRACE_COOLING",
-                          reasonNotes: "",
-                          reverseCarrier: "Blue Dart Return Freight",
-                          refundMethod: "GATEWAY",
-                        });
-                      }}
-                      className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-black font-semibold text-xs transition-colors shrink-0 flex items-center gap-1.5 shadow-sm"
-                    >
-                      <span>+ Initiate RMA / Return &amp; Refund</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* RMA Table */}
-                <div className="rounded-2xl border border-[#38332c] bg-[#24211d] overflow-hidden">
-                  <div className="p-4 border-b border-[#38332c] flex items-center justify-between">
-                    <div>
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-white">Reverse Logistics &amp; Credit Note Registry</h3>
-                      <p className="text-[11px] text-[#a8a093]">Track returns, inspections, reverse courier AWBs, and Rule 53 Credit Notes</p>
-                    </div>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="border-b border-[#38332c] bg-[#181715] text-[10px] font-bold uppercase tracking-wider text-[#a8a093]">
-                          <th className="py-3 px-4">RMA # &amp; Date</th>
-                          <th className="py-3 px-4">Order &amp; Patron</th>
-                          <th className="py-3 px-4">Product / SKU</th>
-                          <th className="py-3 px-4">Track Type</th>
-                          <th className="py-3 px-4">Reverse Logistics</th>
-                          <th className="py-3 px-4 text-right">Refund Value</th>
-                          <th className="py-3 px-4">Credit Note &amp; UTR</th>
-                          <th className="py-3 px-4">Status</th>
-                          <th className="py-3 px-4 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#38332c]/50">
-                        {filteredRmas.length === 0 ? (
-                          <tr>
-                            <td colSpan={9} className="py-12 text-center text-xs text-[#787165]">
-                              No RMA return records match the criteria.
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredRmas.map((rma) => (
-                            <tr key={rma.id} className="hover:bg-[#2a2722]/40 transition-colors">
-                              <td className="py-3 px-4 font-mono">
-                                <div className="text-white font-bold">{rma.rmaNumber}</div>
-                                <div className="text-[11px] text-[#a8a093]">{rma.createdAt}</div>
-                              </td>
-                              <td className="py-3 px-4">
-                                <div className="font-semibold text-white">{rma.customerName}</div>
-                                <div className="text-[11px] font-mono text-[#c59b6d]">{rma.orderNumber}</div>
-                              </td>
-                              <td className="py-3 px-4">
-                                <div className="text-white truncate max-w-[160px]">{rma.productTitle}</div>
-                                <div className="text-[11px] font-mono text-[#a8a093]">{rma.sku}</div>
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
-                                  rma.trackType === "GRACE_COOLING"
-                                    ? "bg-amber-950 text-amber-300 border-amber-800"
-                                    : rma.trackType === "TRANSIT_DAMAGE"
-                                    ? "bg-rose-950 text-rose-300 border-rose-800"
-                                    : "bg-purple-950 text-purple-300 border-purple-800"
-                                }`}>
-                                  {rma.trackType.replace("_", " ")}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-[11px]">
-                                {rma.reverseCarrier ? (
-                                  <div>
-                                    <div className="text-white">{rma.reverseCarrier}</div>
-                                    <div className="font-mono text-[#c59b6d]">{rma.reverseAwbNumber || "Pending"}</div>
-                                  </div>
-                                ) : (
-                                  <span className="text-[#787165]">Pre-production cancellation</span>
-                                )}
-                              </td>
-                              <td className="py-3 px-4 text-right font-mono font-bold text-white">
-                                {formatPrice(rma.amountRupees)}
-                              </td>
-                              <td className="py-3 px-4 font-mono text-[11px]">
-                                {rma.creditNoteNumber ? (
-                                  <div>
-                                    <div className="text-emerald-400 font-semibold">{rma.creditNoteNumber}</div>
-                                    <div className="text-[#a8a093] text-[10px]">{rma.refundUtr || rma.gatewayRefundId || "Pending settlement"}</div>
-                                  </div>
-                                ) : (
-                                  <span className="text-[#787165]">Pending Issue</span>
-                                )}
-                              </td>
-                              <td className="py-3 px-4">
-                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                                  rma.status === "REFUND_PROCESSED"
-                                    ? "bg-emerald-950 text-emerald-300 border-emerald-800"
-                                    : rma.status === "REVERSE_AWB_ISSUED"
-                                    ? "bg-amber-950 text-amber-300 border-amber-800"
-                                    : rma.status === "REJECTED"
-                                    ? "bg-rose-950 text-rose-300 border-rose-800"
-                                    : "bg-[#2a2722] text-[#a8a093] border-[#464037]"
-                                }`}>
-                                  {rma.status.replace("_", " ")}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-right">
-                                <div className="flex items-center justify-end gap-1.5">
-                                  {(rma.status === "REQUESTED" || rma.status === "REVERSE_AWB_ISSUED") && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setInspectRmaModal(rma)}
-                                      className="px-2.5 py-1 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-xs font-semibold transition-colors"
-                                      title="Inspect return piece at studio intake"
-                                    >
-                                      Inspect Intake 🔍
-                                    </button>
-                                  )}
-                                  {rma.creditNoteNumber && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setCreditNoteModal(rma)}
-                                      className="px-2.5 py-1 rounded-lg bg-[#2a2722] hover:bg-[#343029] text-[#c59b6d] border border-[#464037] text-xs font-semibold transition-colors"
-                                      title="View and print statutory Rule 53 GST Credit Note"
-                                    >
-                                      Rule 53 CN 📄
-                                    </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -12251,12 +11835,29 @@ export default function App() {
               {selectedOrder.status === "CANCELLED" || selectedOrder.status === "REFUNDED" ? (
                 <div className="p-4 rounded-xl bg-red-950/30 border border-red-800/60 space-y-3">
                   <div className="flex items-center justify-between border-b border-red-800/40 pb-2">
-                    <strong className="text-red-300 font-semibold flex items-center gap-1.5 text-xs">
-                      <span>⚠️</span> Consignment Cancelled · 100% Pre-Production Statutory Refund
-                    </strong>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-900 text-white">
-                      {selectedOrder.refund?.status || "COMPLETED"}
-                    </span>
+                    <div>
+                      <strong className="text-red-300 font-semibold flex items-center gap-1.5 text-xs">
+                        <span>⚠️</span> Consignment Cancelled · 100% Pre-Production Statutory Refund
+                      </strong>
+                      <span className="text-[10px] text-emerald-400 font-mono block mt-0.5">
+                        Statutory Rule 53 Credit Note: <strong>{deriveCreditNoteNumber(selectedOrder.orderNumber)}</strong>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={getStorefrontUrl(`/orders/${selectedOrder.id}/invoice?contact=${encodeURIComponent(selectedOrder.email || "")}`)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] font-semibold transition-colors flex items-center gap-1 shadow-sm"
+                        title="Open and print official GST Rule 53 Tax Credit Note"
+                      >
+                        <span>Rule 53 CN</span>
+                        <span>📄</span>
+                      </a>
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-red-900 text-white">
+                        {selectedOrder.refund?.status || "COMPLETED"}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 text-xs text-red-200/90">
@@ -12388,43 +11989,28 @@ export default function App() {
 
             <div className="flex items-center justify-between border-t border-[#38332c] pt-4 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                {selectedOrder.status !== "CANCELLED" &&
+                selectedOrder.status !== "CANCELLED" &&
                 selectedOrder.status !== "REFUNDED" &&
                 selectedOrder.status !== "DISPATCHED" &&
-                selectedOrder.status !== "DELIVERED" && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await handleCancelOrder(selectedOrder.id);
-                      setSelectedOrder(null);
-                    }}
-                    className="px-4 py-2 rounded-xl bg-red-950/70 text-xs font-semibold text-red-300 border border-red-800 hover:bg-red-900 transition-colors"
-                  >
-                    Cancel Order &amp; 100% Refund
-                  </button>
-                )}
-
-                {selectedOrder.status !== "CANCELLED" && selectedOrder.status !== "REFUNDED" && isActionPermitted(currentStaff.role, "ORDER_REFUND_MANAGE") && (
+                selectedOrder.status !== "DELIVERED" &&
+                isActionPermitted(currentStaff.role, "ORDER_CANCEL") && (
                   <button
                     type="button"
                     onClick={() => {
-                      setRmaModalOrder(selectedOrder);
-                      setCreateRmaForm({
-                        trackType: (selectedOrder.isGraceActive ?? ((selectedOrder.graceDaysRemaining ?? 0) > 0))
-                          ? "GRACE_COOLING"
-                          : selectedOrder.status === "DELIVERED"
-                          ? "TRANSIT_DAMAGE"
-                          : "STATUTORY_DEFECT",
-                        reasonNotes: "",
-                        reverseCarrier: "Blue Dart Return Freight",
-                        refundMethod: "GATEWAY",
-                      });
+                      setCancelOrderModal(selectedOrder);
+                      setCancelOrderReason(
+                        selectedOrder.mode === "MADE_TO_ORDER"
+                          ? "Statutory 7-day grace cooling cancellation (100% Pre-Production Refund)"
+                          : "Client requested design change / alteration (Consignment Re-brief)"
+                      );
+                      setCancelOrderUtr("");
+                      setCancelOrderGateway("PHONEPE_REFUND");
                     }}
-                    className="px-4 py-2 rounded-xl bg-amber-950/70 text-xs font-semibold text-amber-300 border border-amber-800 hover:bg-amber-900 transition-colors"
+                    className="px-4 py-2 rounded-xl bg-red-950/70 text-xs font-semibold text-red-300 border border-red-800 hover:bg-red-900 transition-colors shadow-sm"
                   >
-                    Initiate RMA / Return &amp; Refund ↩
+                    Cancel Order &amp; 100% Refund ✕
                   </button>
-                )}
+                )
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
@@ -16126,422 +15712,137 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL: INITIATE RMA / RETURN & REFUND */}
-      {rmaModalOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-[#24211d] border border-[#38332c] p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#38332c] pb-4">
+      {/* MODAL: Centralized Order Cancellation & Statutory Refund */}
+      {cancelOrderModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#24211d] border border-slate-200 dark:border-[#38332c] p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#38332c] pb-4">
               <div>
-                <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">
-                  Reverse Logistics &amp; Statutory Refund Engine
+                <span className="text-[10px] uppercase font-bold text-rose-600 dark:text-rose-400 tracking-wider block">
+                  Statutory Consignment Cancellation &amp; Refund
                 </span>
-                <h3 className="font-semibold text-white text-base">
-                  Initiate RMA: {rmaModalOrder.orderNumber}
+                <h3 className="font-semibold text-slate-900 dark:text-white text-base">
+                  Cancel Consignment: {cancelOrderModal.orderNumber}
                 </h3>
-                <p className="text-xs text-[#a8a093]">
-                  Patron: {rmaModalOrder.customerName} · Paid: <strong className="text-white font-mono">{formatPrice(rmaModalOrder.amountPaidRupees)}</strong>
+                <p className="text-xs text-slate-500 dark:text-[#a8a093]">
+                  Patron: <strong className="text-slate-900 dark:text-white">{cancelOrderModal.customerName}</strong> · Paid: <strong className="text-slate-900 dark:text-white font-mono">{formatPrice(cancelOrderModal.amountPaidRupees)}</strong>
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setRmaModalOrder(null)}
-                className="text-[#a8a093] hover:text-white text-lg p-1"
+                onClick={() => setCancelOrderModal(null)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white text-lg p-1"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleCreateRma} className="space-y-4 text-xs">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await handleCancelOrder(
+                  cancelOrderModal.id,
+                  cancelOrderReason,
+                  cancelOrderUtr,
+                  cancelOrderGateway
+                );
+              }}
+              className="space-y-4 text-xs"
+            >
               <div>
-                <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
-                  Linked Consignment
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-[#a8a093] block mb-1">
+                  Cancellation Reason / Category *
                 </label>
                 <select
-                  value={rmaModalOrder.id}
-                  onChange={(e) => {
-                    const match = orders.find((o) => o.id === e.target.value);
-                    if (match) setRmaModalOrder(match);
-                  }}
-                  className="w-full rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-white font-mono focus:outline-none focus:border-[#c59b6d]"
+                  value={cancelOrderReason}
+                  onChange={(e) => setCancelOrderReason(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-[#464037] bg-slate-50 dark:bg-[#181715] px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#9E7238] dark:focus:border-[#c59b6d]"
                 >
-                  {orders.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.orderNumber} — {o.customerName} ({formatPrice(o.amountPaidRupees)})
-                    </option>
-                  ))}
+                  <option value="Statutory 7-day grace cooling cancellation (100% Pre-Production Refund)">
+                    7-Day Grace Period Cooling (100% Instant Refund before Foundry Casting)
+                  </option>
+                  <option value="Client requested design change / alteration (Consignment Re-brief)">
+                    Client Requested Design Change / Re-briefing
+                  </option>
+                  <option value="Transit or crating haulage hold (Consignment Withdrawn)">
+                    Transit / Crating Logistics Withdrawal
+                  </option>
+                  <option value="Other commercial cancellation approved by Studio Super Admin">
+                    Other Commercial Cancellation (Super Admin Approved)
+                  </option>
                 </select>
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
-                  RMA Track Type *
-                </label>
-                <select
-                  value={createRmaForm.trackType}
-                  onChange={(e) => setCreateRmaForm({ ...createRmaForm, trackType: e.target.value as any })}
-                  className="w-full rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-white focus:outline-none focus:border-[#c59b6d]"
-                >
-                  <option value="GRACE_COOLING">7-Day Grace Cancellation (100% Instant Refund before Foundry Casting)</option>
-                  <option value="TRANSIT_DAMAGE">Transit / Crating Damage (Reverse Courier Pickup + Studio Replacement/Refund)</option>
-                  <option value="STATUTORY_DEFECT">Latent Foundry Defect (Reverse Courier Pickup + Studio Inspection)</option>
-                </select>
-              </div>
-
-              {createRmaForm.trackType !== "GRACE_COOLING" && (
-                <div>
-                  <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
-                    Reverse Courier Carrier *
-                  </label>
-                  <input
-                    type="text"
-                    list="reverse-courier-options"
-                    required
-                    value={createRmaForm.reverseCarrier}
-                    onChange={(e) => setCreateRmaForm({ ...createRmaForm, reverseCarrier: e.target.value })}
-                    className="w-full rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-white focus:outline-none focus:border-[#c59b6d]"
-                    placeholder="e.g. Blue Dart Return Freight, Delhivery Surface Return"
-                  />
-                  <datalist id="reverse-courier-options">
-                    <option value="Blue Dart Return Freight" />
-                    <option value="Delhivery Surface Return" />
-                    <option value="DTDC Express Return" />
-                    <option value="Patron White-Glove Hand-Back" />
-                  </datalist>
-                </div>
-              )}
-
-              <div>
-                <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-[#a8a093] block mb-1">
                   Refund Settlement Channel *
                 </label>
                 <select
-                  value={createRmaForm.refundMethod}
-                  onChange={(e) => setCreateRmaForm({ ...createRmaForm, refundMethod: e.target.value as any })}
-                  className="w-full rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-white focus:outline-none focus:border-[#c59b6d]"
+                  value={cancelOrderGateway}
+                  onChange={(e) => setCancelOrderGateway(e.target.value as any)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-[#464037] bg-slate-50 dark:bg-[#181715] px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:border-[#9E7238] dark:focus:border-[#c59b6d]"
                 >
-                  <option value="GATEWAY">Original Gateway Reversal (PhonePe / Razorpay)</option>
-                  <option value="BANK_NEFT">Studio Treasury NEFT / RTGS Wire (Bank Transfer)</option>
+                  <option value="PHONEPE_REFUND">Original Gateway Reversal (PhonePe Auto-Refund)</option>
+                  <option value="BANK_NEFT_DIRECT">Studio Treasury Direct Bank NEFT / Wire Transfer</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
-                  Reason / Client Communication Statement *
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-[#a8a093] block mb-1">
+                  Bank UTR or Gateway Refund Transaction ID (Optional / Auto-Generated)
                 </label>
-                <textarea
-                  rows={3}
-                  required
-                  placeholder="Details of client request, inspection requirements, or defect observations..."
-                  value={createRmaForm.reasonNotes}
-                  onChange={(e) => setCreateRmaForm({ ...createRmaForm, reasonNotes: e.target.value })}
-                  className="w-full rounded-xl border border-[#464037] bg-[#181715] p-3 text-white focus:outline-none focus:border-[#c59b6d] leading-relaxed"
+                <input
+                  type="text"
+                  value={cancelOrderUtr}
+                  onChange={(e) => setCancelOrderUtr(e.target.value)}
+                  placeholder="e.g. CMS202611209912 or leave empty for auto"
+                  className="w-full rounded-xl border border-slate-300 dark:border-[#464037] bg-slate-50 dark:bg-[#181715] px-3 py-2 text-slate-900 dark:text-white font-mono placeholder-slate-400 focus:outline-none focus:border-[#9E7238] dark:focus:border-[#c59b6d]"
                 />
               </div>
 
-              <div className="p-3 rounded-xl bg-[#181715] border border-[#38332c] space-y-1 text-[11px]">
-                <div className="flex justify-between">
-                  <span className="text-[#a8a093]">Statutory GST Rule 53:</span>
-                  <span className="text-emerald-400 font-medium">Automatic Credit Note Generation ✓</span>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#181715] border border-slate-200 dark:border-[#38332c] space-y-1.5 text-[11px]">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-[#a8a093]">Statutory GST Rule 53:</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold font-mono">
+                    {deriveCreditNoteNumber(cancelOrderModal.orderNumber)} ✓
+                  </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-[#a8a093]">Estimated Refund Outflow:</span>
-                  <span className="text-white font-mono font-bold">{formatPrice(rmaModalOrder.amountPaidRupees)}</span>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-[#a8a093]">Inventory Restock:</span>
+                  <span className="text-slate-700 dark:text-white font-medium">
+                    {cancelOrderModal.mode === "READY_STOCK" ? "Automated (+ Finished Units)" : "N/A (Made to Order)"}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 dark:text-[#a8a093]">Total 100% Refund Outflow:</span>
+                  <span className="text-rose-600 dark:text-rose-400 font-mono font-bold text-sm">
+                    {formatPrice(cancelOrderModal.amountPaidRupees)}
+                  </span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-3 border-t border-[#38332c]">
-                <span className="text-[11px] text-[#787165]">
+              <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-[#38332c]">
+                <span className="text-[11px] text-slate-400 dark:text-[#787165]">
                   Authorized by: {currentStaff.name}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setRmaModalOrder(null)}
-                    className="px-4 py-2 rounded-xl bg-[#2a2722] text-xs font-semibold text-[#a8a093] hover:text-white"
+                    onClick={() => setCancelOrderModal(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#2a2722] text-xs font-semibold text-slate-600 dark:text-[#a8a093] hover:text-slate-900 dark:hover:text-white"
                   >
-                    Cancel
+                    Keep Order Active
                   </button>
                   <button
                     type="submit"
-                    disabled={isProcessingRma}
-                    className="px-5 py-2 rounded-xl bg-amber-600 text-black font-semibold text-xs hover:bg-amber-500 transition-colors disabled:opacity-50 shadow-xs"
+                    disabled={isCancellingOrder}
+                    className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition-colors disabled:opacity-50 shadow-sm"
                   >
-                    {isProcessingRma ? "Generating RMA..." : "Issue RMA & Credit Note"}
+                    {isCancellingOrder ? "Processing Refund..." : "Confirm & Process 100% Refund"}
                   </button>
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL: INSPECT STUDIO INTAKE */}
-      {inspectRmaModal && (() => {
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-            <div className="w-full max-w-lg rounded-2xl bg-[#24211d] border border-[#38332c] p-6 space-y-5 shadow-2xl">
-              <div className="flex items-center justify-between border-b border-[#38332c] pb-4">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-[#c59b6d] tracking-wider block">
-                    Studio Quality Assurance Intake
-                  </span>
-                  <h3 className="font-semibold text-white text-base">
-                    Inspect RMA Intake: {inspectRmaModal.rmaNumber}
-                  </h3>
-                  <p className="text-xs text-[#a8a093]">
-                    Order: {inspectRmaModal.orderNumber} · Item: {inspectRmaModal.productTitle}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setInspectRmaModal(null)}
-                  className="text-[#a8a093] hover:text-white text-lg p-1"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="p-3.5 rounded-xl bg-[#181715] border border-[#38332c] space-y-1.5 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-[#a8a093]">Reverse Carrier:</span>
-                  <strong className="text-white">{inspectRmaModal.reverseCarrier || "Standard White-Glove"}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#a8a093]">Reverse AWB:</span>
-                  <strong className="text-[#c59b6d] font-mono">{inspectRmaModal.reverseAwbNumber || "N/A"}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#a8a093]">Credit Note Ref:</span>
-                  <strong className="text-emerald-400 font-mono">{inspectRmaModal.creditNoteNumber || "Pending"}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#a8a093]">Refund Due:</span>
-                  <strong className="text-white font-mono">{formatPrice(inspectRmaModal.amountRupees)}</strong>
-                </div>
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const form = e.currentTarget;
-                  const verdict = (form.elements.namedItem("verdict") as HTMLSelectElement).value as any;
-                  const utr = (form.elements.namedItem("utr") as HTMLInputElement).value;
-                  const notes = (form.elements.namedItem("notes") as HTMLTextAreaElement).value;
-                  handleRecordRmaInspection(inspectRmaModal.id, verdict, notes, utr);
-                }}
-                className="space-y-4 text-xs"
-              >
-                <div>
-                  <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
-                    Studio Intake Verdict *
-                  </label>
-                  <select
-                    name="verdict"
-                    defaultValue="RESTOCK_TO_INVENTORY"
-                    className="w-full rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-white focus:outline-none focus:border-[#c59b6d]"
-                  >
-                    <option value="RESTOCK_TO_INVENTORY">Piece Immaculate → Restock to Available Inventory (+1 ATS)</option>
-                    <option value="RE_MACHINE_OR_POLISH">Surface Scuff / Minor Defect → Route to Foundry Polishing Studio</option>
-                    <option value="SCRAP_TO_FOUNDRY">Casting Fracture / Structural Void → Melt Reclaim Scrap</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
-                    Bank NEFT UTR or Gateway Refund ID *
-                  </label>
-                  <input
-                    type="text"
-                    name="utr"
-                    required
-                    defaultValue={`CMS${Date.now().toString().slice(-8)}`}
-                    placeholder="e.g. CMS202611198827 or rfnd_Pe8921"
-                    className="w-full rounded-xl border border-[#464037] bg-[#181715] px-3 py-2 text-white font-mono focus:outline-none focus:border-[#c59b6d]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-semibold text-[#a8a093] block mb-1">
-                    Inspection Findings &amp; Craftsman Notes
-                  </label>
-                  <textarea
-                    name="notes"
-                    rows={3}
-                    placeholder="Condition of wood/brass surfaces, serial verification, packaging condition..."
-                    className="w-full rounded-xl border border-[#464037] bg-[#181715] p-3 text-white focus:outline-none focus:border-[#c59b6d]"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between pt-3 border-t border-[#38332c]">
-                  <span className="text-[11px] text-[#787165]">
-                    Inspected by: {currentStaff.name}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setInspectRmaModal(null)}
-                      className="px-4 py-2 rounded-xl bg-[#2a2722] text-xs font-semibold text-[#a8a093] hover:text-white"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-2 rounded-xl bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-500 transition-colors shadow-xs"
-                    >
-                      Finalize Inspection &amp; Settle Refund
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* MODAL: STATUTORY GST RULE 53 CREDIT NOTE */}
-      {creditNoteModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 print:p-0">
-          <div className="w-full max-w-2xl rounded-2xl bg-[#24211d] border border-[#38332c] p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto print:bg-white print:text-black print:border-none print:shadow-none">
-            <div className="flex items-center justify-between border-b border-[#38332c] pb-4 print:hidden">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">
-                  Statutory GST Document
-                </span>
-                <h3 className="font-semibold text-white text-base">
-                  Rule 53 Tax Credit Note: {creditNoteModal.creditNoteNumber || "CN-DRAFT"}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-3 py-1.5 rounded-lg bg-[#2a2722] hover:bg-[#343029] border border-[#464037] text-white text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <span>🖨</span>
-                  <span>Print / Save PDF</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCreditNoteModal(null)}
-                  className="text-[#a8a093] hover:text-white text-lg p-1"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            {/* Credit Note Official Paper View */}
-            <div className="p-6 rounded-xl bg-[#181715] border border-[#38332c] text-xs space-y-6 print:bg-white print:text-black print:border-none">
-              <div className="flex justify-between items-start border-b border-[#38332c] pb-4 print:border-neutral-300">
-                <div>
-                  <h2 className="text-base font-bold text-[#c59b6d] tracking-widest uppercase print:text-black">
-                    {sellerDetails.brandName || "TAVISTRA"}
-                  </h2>
-                  <p className="text-[11px] text-[#a8a093] print:text-neutral-600">{sellerDetails.legalEntityName}</p>
-                  <p className="text-[11px] text-[#a8a093] print:text-neutral-600">{sellerDetails.registeredAddressLine1}, {sellerDetails.city} - {sellerDetails.pincode}</p>
-                  <p className="text-[11px] font-mono text-[#a8a093] print:text-neutral-600 mt-1">
-                    GSTIN: <strong className="text-white print:text-black">{sellerDetails.gstin}</strong> · PAN: {sellerDetails.pan}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <span className="px-2.5 py-1 rounded bg-[#2a2722] border border-[#38332c] text-[10px] font-bold text-amber-400 print:border-black print:text-black uppercase">
-                    Tax Credit Note
-                  </span>
-                  <div className="font-mono text-sm font-bold text-white print:text-black mt-2">
-                    {creditNoteModal.creditNoteNumber}
-                  </div>
-                  <div className="text-[11px] text-[#a8a093] print:text-neutral-600 mt-0.5">
-                    Date: {creditNoteModal.resolvedAt || creditNoteModal.createdAt}
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="p-3 rounded-lg bg-[#24211d] border border-[#38332c] print:border-neutral-300 print:bg-neutral-50">
-                  <span className="text-[10px] font-bold text-[#a8a093] print:text-neutral-500 uppercase tracking-wider block mb-1">
-                    Recipient Patron
-                  </span>
-                  <div className="font-semibold text-white print:text-black">{creditNoteModal.customerName}</div>
-                  <div className="text-[11px] text-[#a8a093] print:text-neutral-600">{creditNoteModal.customerEmail}</div>
-                  {creditNoteModal.customerPhone && (
-                    <div className="text-[11px] text-[#a8a093] print:text-neutral-600 font-mono">{creditNoteModal.customerPhone}</div>
-                  )}
-                </div>
-
-                <div className="p-3 rounded-lg bg-[#24211d] border border-[#38332c] print:border-neutral-300 print:bg-neutral-50">
-                  <span className="text-[10px] font-bold text-[#a8a093] print:text-neutral-500 uppercase tracking-wider block mb-1">
-                    Original Consignment Cross-Reference
-                  </span>
-                  <div className="font-mono font-semibold text-white print:text-black">{creditNoteModal.orderNumber}</div>
-                  <div className="text-[11px] text-[#a8a093] print:text-neutral-600">RMA Ref: <span className="font-mono text-[#c59b6d]">{creditNoteModal.rmaNumber}</span></div>
-                  <div className="text-[11px] text-[#a8a093] print:text-neutral-600">Track: {creditNoteModal.trackType.replace("_", " ")}</div>
-                </div>
-              </div>
-
-              <div>
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-[#38332c] print:border-neutral-300 text-[10px] font-bold uppercase tracking-wider text-[#a8a093] print:text-neutral-600">
-                      <th className="py-2">Item Description &amp; SKU</th>
-                      <th className="py-2 text-center">HSN</th>
-                      <th className="py-2 text-right">Taxable Val</th>
-                      <th className="py-2 text-right">GST (18%)</th>
-                      <th className="py-2 text-right">Total Credit</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#38332c]/50 print:divide-neutral-200">
-                    {(() => {
-                      const total = creditNoteModal.amountRupees;
-                      const taxable = Math.round(total / 1.18);
-                      const gst = total - taxable;
-                      return (
-                        <tr>
-                          <td className="py-3">
-                            <div className="font-semibold text-white print:text-black">{creditNoteModal.productTitle}</div>
-                            <div className="text-[11px] font-mono text-[#c59b6d]">{creditNoteModal.sku}</div>
-                          </td>
-                          <td className="py-3 text-center font-mono text-[#a8a093] print:text-neutral-600">8302</td>
-                          <td className="py-3 text-right font-mono text-white print:text-black">{formatPrice(taxable)}</td>
-                          <td className="py-3 text-right font-mono text-white print:text-black">{formatPrice(gst)}</td>
-                          <td className="py-3 text-right font-mono font-bold text-emerald-400 print:text-black">{formatPrice(total)}</td>
-                        </tr>
-                      );
-                    })()}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="p-3 rounded-lg bg-[#24211d] border border-[#38332c] print:border-neutral-300 print:bg-neutral-50 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-bold text-[#a8a093] print:text-neutral-500 uppercase tracking-wider block">
-                    Settlement Reference
-                  </span>
-                  <div className="font-mono text-xs text-white print:text-black">
-                    {creditNoteModal.refundUtr ? `Bank UTR: ${creditNoteModal.refundUtr}` : creditNoteModal.gatewayRefundId ? `Gateway: ${creditNoteModal.gatewayRefundId}` : "Settled to Patron Account"}
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="text-[10px] text-[#a8a093] print:text-neutral-500 block">Total Refund Credit</span>
-                  <span className="font-mono font-bold text-base text-emerald-400 print:text-black">
-                    {formatPrice(creditNoteModal.amountRupees)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="text-[10px] text-[#787165] print:text-neutral-500 border-t border-[#38332c] pt-3 print:border-neutral-300">
-                This is an electronically generated statutory Tax Credit Note in accordance with Section 34 of the CGST Act, 2017 read with Rule 53 of the CGST Rules, 2017. Input Tax Credit (ITC) reversed accordingly.
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2 print:hidden">
-              <button
-                type="button"
-                onClick={() => setCreditNoteModal(null)}
-                className="px-5 py-2 rounded-xl bg-[#38332c] text-xs font-semibold text-white hover:bg-[#464037]"
-              >
-                Close Credit Note
-              </button>
-            </div>
           </div>
         </div>
       )}
