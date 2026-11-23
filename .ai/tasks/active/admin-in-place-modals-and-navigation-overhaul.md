@@ -118,10 +118,31 @@ This created undesired, disruptive navigation away from the staff member's worki
   - **Catalogue & Inventory Live Stock Synchronization:** Wired `handleAdjustStock` to immediately update `catalogue` state (`availableStock` and variant `stock`) alongside `inventory` state so both sub-tabs show identical live numbers in real time without requiring page reload.
   - **Tactile Clear Filter Labels across Interactive Charts:** Implemented clear filter label banners (`Filtered by: ... · Clear Filter ✕`) across Consignments, Workshop Queue, Fulfillment/Dispatch, Customer Directory, and Physical Inventory charts, allowing one-click filter resets directly inside chart cards.
 
+- [x] **Theme Palette Alignment & Tactile "Raised Layer" Visual Engine (User Samples):**
+  - **Sample 6-Hex Color Palette Integration:**
+    - Canvas: Warm Linen Cream (`#F4EFE6` / `--theme-bg-canvas`)
+    - Surface: Elevated Tactile Ivory (`#FAF8F5` / `--theme-bg-surface`)
+    - Sidebar: Deep Midnight Blue (`#071739` / `--theme-bg-sidebar`)
+    - Slate Steel Blue: `#4B6382`
+    - Soft Dust Sky Blue: `#A4B5C4`
+    - Pale Fog Gray-Blue: `#CDD5DB`
+    - Warm Camel / Muted Ochre: `#A68868`
+    - Warm Sand / Pale Cream Gold: `#E3C39D`
+  - **Tactile "Raised Layer" Dual-Shadow Engine (`apps/admin/src/index.css`):**
+    - Implemented `.raised-card` with directional specular top-left highlight and diffused bottom-right drop shadow.
+    - Implemented interactive `.raised-btn` with spring physics and convex dual-shadows.
+    - Specialized color variants for simultaneous multi-domain highlighting: `.raised-midnight`, `.raised-slate`, `.raised-warm`, `.raised-sand`, `.raised-sky`, `.raised-neutral`, `.raised-emerald`, `.raised-rose`.
+  - **Component Wiring in `apps/admin/src/App.tsx`:**
+    - Main layout: Canvas `#F4EFE6`, deep midnight sidebar `#071739`, inverted white logo, elevated ivory header `#FAF8F5`.
+    - Active workspace sub-navigation tabs styled with raised color variants (Midnight, Warm Camel, Slate Blue, Warm Sand, Sky Blue, Rose) and clean raised-neutral for inactive tabs.
+    - Command Center domain filter tabs updated with tactile raised pills and domain variants.
+    - Primary and exception action buttons (Cancel Order & 100% Refund, Confirm Refund, Sync Telemetry, Quote) upgraded to raised buttons.
+    - All telemetry and donut charts (`ordersDonutData`, `inventoryDonutData`, `workshopDonutData`, `dispatchDonutData`, `ticketDonutData`, `proposalsDonutData`, `customersDonutData`, `pipelineStages`) aligned with the 6-hex palette.
+
 ---
 
 ## 3. Verification Criteria
 1. All inspected modals stack cleanly without backdrop glitches or layout shifts.
 2. Closing child inspection modals restores exact prior scroll position and parent modal state.
-3. Zero TypeScript or Vite bundling errors (`tsc && vite build` built clean in 2.34s).
+3. Zero TypeScript or Vite bundling errors (`tsc && vite build` built clean in 2.77s).
 4. Live verified on `devMachine` (`192.168.1.100:3002` Admin and `:3001` Storefront returning HTTP 200).

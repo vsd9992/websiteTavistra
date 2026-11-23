@@ -1174,12 +1174,12 @@ export default function App() {
   const ordersDonutData = useMemo(() => {
     if (ordersDonutView === "STATUS") {
       const slices = [
-        { id: "GRACE", label: "Grace Hold (MTO)", count: stats.mtoGraceCount, color: "#f59e0b", statusKey: "CONFIRMED" },
-        { id: "CRATING", label: "Crating Prep (Ready Stock)", count: stats.readyStockCratingCount, color: "#38bdf8", statusKey: "CONFIRMED" },
-        { id: "CRAFTING", label: "In Crafting", count: stats.inProductionCount, color: "#c59b6d", statusKey: "IN_PRODUCTION" },
+        { id: "GRACE", label: "Grace Hold (MTO)", count: stats.mtoGraceCount, color: "#A68868", statusKey: "CONFIRMED" },
+        { id: "CRATING", label: "Crating Prep (Ready Stock)", count: stats.readyStockCratingCount, color: "#4B6382", statusKey: "CONFIRMED" },
+        { id: "CRAFTING", label: "In Crafting", count: stats.inProductionCount, color: "#E3C39D", statusKey: "IN_PRODUCTION" },
         { id: "QC", label: "QC Completed", count: orders.filter((o) => o.status === "PRODUCTION_COMPLETED").length, color: "#10b981", statusKey: "PRODUCTION_COMPLETED" },
-        { id: "READY_AWB", label: "Ready for AWB", count: orders.filter((o) => o.status === "AWAITING_DISPATCH").length, color: "#60a5fa", statusKey: "AWAITING_DISPATCH" },
-        { id: "TRANSIT", label: "In Transit", count: orders.filter((o) => o.status === "DISPATCHED").length, color: "#818cf8", statusKey: "DISPATCHED" },
+        { id: "READY_AWB", label: "Ready for AWB", count: orders.filter((o) => o.status === "AWAITING_DISPATCH").length, color: "#A4B5C4", statusKey: "AWAITING_DISPATCH" },
+        { id: "TRANSIT", label: "In Transit", count: orders.filter((o) => o.status === "DISPATCHED").length, color: "#071739", statusKey: "DISPATCHED" },
         { id: "DELIVERED", label: "Delivered", count: orders.filter((o) => o.status === "DELIVERED").length, color: "#34d399", statusKey: "DELIVERED" },
         { id: "CANCELLED", label: "Cancelled / Refunded", count: stats.cancelledOrdersCount, color: "#f43f5e", statusKey: "CANCELLED" },
       ].filter((s) => s.count > 0);
@@ -1202,9 +1202,9 @@ export default function App() {
       const cancelledCount = stats.cancelledOrdersCount;
 
       const slices = [
-        { id: "RS", label: "Ready Stock (100% Settled)", count: rsCount, color: "#3b82f6", modeKey: "READY_STOCK" as const },
-        { id: "MTO_STAGED", label: "MTO (25% Adv / 75% Due)", count: mtoStagedCount, color: "#f59e0b", modeKey: "MADE_TO_ORDER" as const },
-        { id: "MTO_SETTLED", label: "MTO (100% Settled)", count: mtoSettledCount, color: "#10b981", modeKey: "MADE_TO_ORDER" as const },
+        { id: "RS", label: "Ready Stock (100% Settled)", count: rsCount, color: "#4B6382", modeKey: "READY_STOCK" as const },
+        { id: "MTO_STAGED", label: "MTO (25% Adv / 75% Due)", count: mtoStagedCount, color: "#A68868", modeKey: "MADE_TO_ORDER" as const },
+        { id: "MTO_SETTLED", label: "MTO (100% Settled)", count: mtoSettledCount, color: "#071739", modeKey: "MADE_TO_ORDER" as const },
         { id: "CANCELLED", label: "Cancelled & Refunded", count: cancelledCount, color: "#f43f5e", statusKey: "CANCELLED" },
       ].filter((s) => s.count > 0);
 
@@ -1268,7 +1268,7 @@ export default function App() {
 
       const slices = [
         { id: "OPEN", label: "Open (Awaiting Reply)", count: openCount, color: "#f43f5e" },
-        { id: "IN_PROGRESS", label: "In Progress", count: inProgCount, color: "#f59e0b" },
+        { id: "IN_PROGRESS", label: "In Progress", count: inProgCount, color: "#A68868" },
         { id: "RESOLVED", label: "Resolved", count: resCount, color: "#10b981" },
       ].map((s) => ({
         ...s,
@@ -1283,12 +1283,12 @@ export default function App() {
       };
     } else {
       const categories: Record<string, { label: string; color: string; count: number }> = {
-        ORDER_INQUIRY: { label: "Order Inquiry", color: "#38bdf8", count: 0 },
-        SPEC_ALTERATION: { label: "Spec Alteration", color: "#c59b6d", count: 0 },
-        DELIVERY_SCHEDULE: { label: "Delivery Schedule", color: "#818cf8", count: 0 },
+        ORDER_INQUIRY: { label: "Order Inquiry", color: "#4B6382", count: 0 },
+        SPEC_ALTERATION: { label: "Spec Alteration", color: "#A68868", count: 0 },
+        DELIVERY_SCHEDULE: { label: "Delivery Schedule", color: "#A4B5C4", count: 0 },
         DAMAGE_REPORT: { label: "Damage Report", color: "#f43f5e", count: 0 },
         CANCELLATION: { label: "Cancellation & Refund", color: "#fb7185", count: 0 },
-        GENERAL_ASSISTANCE: { label: "General Assistance", color: "#a8a093", count: 0 },
+        GENERAL_ASSISTANCE: { label: "General Assistance", color: "#071739", count: 0 },
       };
 
       tickets.forEach((t) => {
@@ -1421,8 +1421,8 @@ export default function App() {
           metricLabel: "SKUs",
           slices: [
             { label: "Healthy Stock", count: healthy, color: "#10b981", percent: sum > 0 ? (healthy / sum) * 100 : 0, filterValue: "HEALTHY" },
-            { label: "Low Stock Alert", count: low, color: "#f59e0b", percent: sum > 0 ? (low / sum) * 100 : 0, filterValue: "LOW_STOCK" },
-            { label: "Depleted / Made-to-Order", count: out, color: "#ef4444", percent: sum > 0 ? (out / sum) * 100 : 0, filterValue: "OUT_OF_STOCK" },
+            { label: "Low Stock Alert", count: low, color: "#A68868", percent: sum > 0 ? (low / sum) * 100 : 0, filterValue: "LOW_STOCK" },
+            { label: "Depleted / Made-to-Order", count: out, color: "#f43f5e", percent: sum > 0 ? (out / sum) * 100 : 0, filterValue: "OUT_OF_STOCK" },
           ],
         };
       } else {
@@ -1441,8 +1441,8 @@ export default function App() {
           metricLabel: "Units",
           slices: [
             { label: "Healthy Units (ATS)", count: healthyUnits, color: "#10b981", percent: sum > 0 ? (healthyUnits / sum) * 100 : 0, filterValue: "HEALTHY" },
-            { label: "Low Stock Units", count: lowUnits, color: "#f59e0b", percent: sum > 0 ? (lowUnits / sum) * 100 : 0, filterValue: "LOW_STOCK" },
-            { label: "Committed / Reserved", count: reservedUnits, color: "#38bdf8", percent: sum > 0 ? (reservedUnits / sum) * 100 : 0, filterValue: "ALL" },
+            { label: "Low Stock Units", count: lowUnits, color: "#A68868", percent: sum > 0 ? (lowUnits / sum) * 100 : 0, filterValue: "LOW_STOCK" },
+            { label: "Committed / Reserved", count: reservedUnits, color: "#4B6382", percent: sum > 0 ? (reservedUnits / sum) * 100 : 0, filterValue: "ALL" },
           ],
         };
       }
@@ -1456,7 +1456,7 @@ export default function App() {
         catMap[i.category].skus += 1;
       });
       const sum = Object.values(catMap).reduce((acc, curr) => acc + (isUnits ? curr.units : curr.skus), 0);
-      const palette = ["#c59b6d", "#10b981", "#38bdf8", "#818cf8", "#f472b6", "#a8a093"];
+      const palette = ["#071739", "#4B6382", "#A68868", "#E3C39D", "#A4B5C4", "#10b981"];
       const slices = Object.entries(catMap).map(([cat, counts], idx) => {
         const val = isUnits ? counts.units : counts.skus;
         return {
@@ -1677,11 +1677,11 @@ export default function App() {
       const expiredOffers = proposalsKpis.expiredCount;
 
       const slices = [
-        { id: "NEW_INQUIRIES", label: "Unquoted Briefs", count: newInquiries, color: "#f59e0b", segment: "INQUIRIES" as const, inqStatus: "NEW" as const },
-        { id: "ACTIVE_OFFERS", label: "Active 30-Day Offers", count: activeOffers, color: "#c59b6d", segment: "PROPOSALS" as const, propStatus: "ACTIVE" as const },
+        { id: "NEW_INQUIRIES", label: "Unquoted Briefs", count: newInquiries, color: "#A68868", segment: "INQUIRIES" as const, inqStatus: "NEW" as const },
+        { id: "ACTIVE_OFFERS", label: "Active 30-Day Offers", count: activeOffers, color: "#E3C39D", segment: "PROPOSALS" as const, propStatus: "ACTIVE" as const },
         { id: "ACTIVE_CONVERTED", label: "Active in Production", count: activeConverted, color: "#10b981", segment: "PROPOSALS" as const, propStatus: "ACCEPTED" as const },
         { id: "CANCELLED", label: "Cancelled & Refunded", count: cancelledDeals, color: "#f43f5e", segment: "ALL" as const, propStatus: "CANCELLED" as const, inqStatus: "ORDER_CANCELLED" as const },
-        { id: "EXPIRED", label: "Expired Offers", count: expiredOffers, color: "#787165", segment: "PROPOSALS" as const, propStatus: "EXPIRED" as const },
+        { id: "EXPIRED", label: "Expired Offers", count: expiredOffers, color: "#4B6382", segment: "PROPOSALS" as const, propStatus: "EXPIRED" as const },
       ].filter((s) => s.count > 0);
 
       const totalCount = slices.reduce((acc, s) => acc + s.count, 0) || 1;
@@ -1703,10 +1703,10 @@ export default function App() {
       const expiredCount = proposalsKpis.expiredCount;
 
       const slices = [
-        { id: "ACTIVE", label: "Active 30-Day Guarantee", count: activeCount, color: "#c59b6d", propStatus: "ACTIVE" as const },
+        { id: "ACTIVE", label: "Active 30-Day Guarantee", count: activeCount, color: "#A68868", propStatus: "ACTIVE" as const },
         { id: "ACCEPTED", label: "Accepted & in Production", count: activeAccepted, color: "#10b981", propStatus: "ACCEPTED" as const },
         { id: "CANCELLED", label: "Cancelled Post-Acceptance", count: cancelledCount, color: "#f43f5e", propStatus: "CANCELLED" as const },
-        { id: "EXPIRED", label: "Offer Expired", count: expiredCount, color: "#787165", propStatus: "EXPIRED" as const },
+        { id: "EXPIRED", label: "Offer Expired", count: expiredCount, color: "#4B6382", propStatus: "EXPIRED" as const },
       ].filter((s) => s.count > 0);
 
       const totalCount = slices.reduce((acc, s) => acc + s.count, 0) || 1;
@@ -1728,8 +1728,8 @@ export default function App() {
       const cancelledInq = proposalsKpis.cancelledInquiriesCount;
 
       const slices = [
-        { id: "NEW", label: "New Briefs (Unquoted)", count: newCount, color: "#f59e0b", inqStatus: "NEW" as const },
-        { id: "QUOTE_ISSUED", label: "Proposal Formulated", count: quotedCount, color: "#38bdf8", inqStatus: "QUOTE_ISSUED" as const },
+        { id: "NEW", label: "New Briefs (Unquoted)", count: newCount, color: "#A68868", inqStatus: "NEW" as const },
+        { id: "QUOTE_ISSUED", label: "Proposal Formulated", count: quotedCount, color: "#A4B5C4", inqStatus: "QUOTE_ISSUED" as const },
         { id: "CONFIRMED", label: "Converted to Order", count: confirmedCount, color: "#10b981", inqStatus: "ORDER_CONFIRMED" as const },
         { id: "CANCELLED", label: "Order Cancelled", count: cancelledInq, color: "#f43f5e", inqStatus: "ORDER_CANCELLED" as const },
       ].filter((s) => s.count > 0);
@@ -1796,28 +1796,28 @@ export default function App() {
           id: "ENTERPRISE",
           label: `Enterprise (${formatPrice(tierThresholds.enterpriseRupees)}+)`,
           count: enterpriseCount,
-          color: "#c59b6d",
+          color: "#071739",
           filterKey: "HIGH_VALUE" as const,
         },
         {
           id: "PRIME",
           label: `Prime (${formatPrice(tierThresholds.primeRupees)}–${formatPrice(tierThresholds.enterpriseRupees)})`,
           count: primeCount,
-          color: "#10b981",
+          color: "#4B6382",
           filterKey: "ACTIVE" as const,
         },
         {
           id: "STUDIO",
           label: `Studio (<${formatPrice(tierThresholds.primeRupees)})`,
           count: studioCount,
-          color: "#38bdf8",
+          color: "#A68868",
           filterKey: "ACTIVE" as const,
         },
         {
           id: "PROSPECTS",
           label: "Registered Prospects",
           count: prospectCount,
-          color: "#787165",
+          color: "#A4B5C4",
           filterKey: "PROSPECTS" as const,
         },
       ].filter((s) => s.count > 0);
@@ -1840,8 +1840,8 @@ export default function App() {
 
       const slices = [
         { id: "GSTIN", label: "B2B GSTIN Verified", count: gstinCount, color: "#10b981", filterKey: "GSTIN" as const },
-        { id: "STUDIOS", label: "Architectural Practices", count: studioArchCount, color: "#c59b6d", filterKey: "ALL" as const },
-        { id: "RETAIL", label: "Private Residential", count: retailCount, color: "#818cf8", filterKey: "ALL" as const },
+        { id: "STUDIOS", label: "Architectural Practices", count: studioArchCount, color: "#A68868", filterKey: "ALL" as const },
+        { id: "RETAIL", label: "Private Residential", count: retailCount, color: "#4B6382", filterKey: "ALL" as const },
       ].filter((s) => s.count > 0);
 
       const totalCount = slices.reduce((acc, s) => acc + s.count, 0) || 1;
@@ -1963,10 +1963,10 @@ export default function App() {
       const cancelledCount = cancelledOrders.length;
 
       const slices = [
-        { id: "GRACE", label: "Grace Lock (Cooling)", count: graceCount, color: "#f59e0b", filterKey: "GRACE_LOCKED" as const },
-        { id: "RELEASE_READY", label: "Day 8 Release Ready", count: releaseReadyCount, color: "#c59b6d", filterKey: "RELEASE_ELIGIBLE" as const },
+        { id: "GRACE", label: "Grace Lock (Cooling)", count: graceCount, color: "#A68868", filterKey: "GRACE_LOCKED" as const },
+        { id: "RELEASE_READY", label: "Day 8 Release Ready", count: releaseReadyCount, color: "#E3C39D", filterKey: "RELEASE_ELIGIBLE" as const },
         { id: "CRAFTING_QC", label: "In Crafting & QC", count: craftingQcCount, color: "#10b981", filterKey: "IN_WORKSHOP" as const },
-        { id: "DISPATCHED", label: "Dispatched / Transit", count: dispatchedCount, color: "#818cf8", filterKey: "ALL" as const },
+        { id: "DISPATCHED", label: "Dispatched / Transit", count: dispatchedCount, color: "#4B6382", filterKey: "ALL" as const },
         { id: "CANCELLED", label: "Pre-Prod Cancelled", count: cancelledCount, color: "#f43f5e", filterKey: "CANCELLED" as const },
       ].filter((s) => s.count > 0);
 
@@ -1988,7 +1988,7 @@ export default function App() {
 
       const slices = [
         { id: "FULLY_PAID", label: "100% Settled Upfront", count: fullyPaidCount, color: "#10b981", filterKey: "ALL" as const },
-        { id: "ADVANCE_PAID", label: "25% Advance Paid (75% Due)", count: advancePaidCount, color: "#f59e0b", filterKey: "ALL" as const },
+        { id: "ADVANCE_PAID", label: "25% Advance Paid (75% Due)", count: advancePaidCount, color: "#A68868", filterKey: "ALL" as const },
         { id: "REFUNDED", label: "100% Statutory Refunded", count: cancelledCount, color: "#f43f5e", filterKey: "CANCELLED" as const },
       ].filter((s) => s.count > 0);
 
@@ -2137,10 +2137,10 @@ export default function App() {
       const deliveredCount = dispatchKpis.deliveredCount;
 
       const slices = [
-        { id: "READY_AWB", label: "Ready for AWB Booking", count: readyCount, color: "#38bdf8", filterKey: "READY_AWB" as const },
-        { id: "TRANSIT", label: "In Transit (Active AWB)", count: transitCount, color: "#10b981", filterKey: "TRANSIT" as const },
-        { id: "BLOCKED", label: "Payment Gate Blocked", count: blockedCount, color: "#f59e0b", filterKey: "BLOCKED" as const },
-        { id: "DELIVERED", label: "Delivered to Patron", count: deliveredCount, color: "#a855f7", filterKey: "DELIVERED" as const },
+        { id: "READY_AWB", label: "Ready for AWB Booking", count: readyCount, color: "#A4B5C4", filterKey: "READY_AWB" as const },
+        { id: "TRANSIT", label: "In Transit (Active AWB)", count: transitCount, color: "#4B6382", filterKey: "TRANSIT" as const },
+        { id: "BLOCKED", label: "Payment Gate Blocked", count: blockedCount, color: "#A68868", filterKey: "BLOCKED" as const },
+        { id: "DELIVERED", label: "Delivered to Patron", count: deliveredCount, color: "#071739", filterKey: "DELIVERED" as const },
       ].filter((s) => s.count > 0);
 
       const totalCount = slices.reduce((acc, s) => acc + s.count, 0) || 1;
@@ -2166,7 +2166,7 @@ export default function App() {
       });
 
       const carrierColorPalette = [
-        "#c59b6d", "#38bdf8", "#10b981", "#f59e0b", "#818cf8", "#ec4899", "#14b8a6", "#94a3b8"
+        "#071739", "#4B6382", "#A68868", "#E3C39D", "#A4B5C4", "#10b981"
       ];
 
       const slices = Object.entries(carrierCounts).map(([carrier, count], idx) => ({
@@ -4358,19 +4358,19 @@ export default function App() {
   })();
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#181715] text-[#0F172A] dark:text-[#eae6df]">
+    <div className="min-h-screen flex bg-[#F4EFE6] dark:bg-[#050E22] text-[#071739] dark:text-[#F4EFE6]">
       {/* LEFT SIDEBAR: PIANO STYLE */}
-      <aside className="w-64 xl:w-72 shrink-0 bg-[#F1F5F9] dark:bg-[#1e1c19] border-r border-[#CBD5E1] dark:border-[#38332c] flex flex-col justify-between sticky top-0 h-screen z-40 select-none">
+      <aside className="w-64 xl:w-72 shrink-0 bg-[#071739] dark:bg-[#040B1A] border-r border-[#142E66] dark:border-[#142850] flex flex-col justify-between sticky top-0 h-screen z-40 select-none text-white shadow-xl">
         {/* Top: Showcase Brand Logo */}
-        <div className="p-5 border-b border-[#CBD5E1] dark:border-[#38332c] bg-white/80 dark:bg-[#1a1816]/80 flex items-center justify-between">
+        <div className="p-5 border-b border-[#142E66] dark:border-[#142850] bg-[#05112B] dark:bg-[#030815] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img
               src="/logo-name.png"
               alt="Tavistra"
-              className="h-8 w-auto object-contain max-w-[140px]"
+              className="h-8 w-auto object-contain max-w-[140px] brightness-0 invert"
             />
           </div>
-          <span className="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-white dark:bg-[#2a2722] text-[#9E7238] dark:text-[#c59b6d] border border-[#CBD5E1] dark:border-[#38332c] shadow-2xs">
+          <span className="raised-btn raised-sand text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5">
             Admin
           </span>
         </div>
@@ -4394,26 +4394,26 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.id)}
-                  className={`w-full px-3 py-2 rounded-lg flex items-center justify-between text-left transition-all ${
+                  className={`w-full px-3 py-2 rounded-xl flex items-center justify-between text-left transition-all ${
                     isGroupActive
-                      ? "bg-slate-200/60 text-[#0F172A] border border-[#CBD5E1] dark:bg-[#25221d] dark:text-[#eae6df] dark:border-[#464037]"
-                      : "bg-transparent text-[#475569] hover:bg-slate-200/40 hover:text-[#0F172A] dark:bg-[#1f1c19] dark:text-[#a8a093] dark:hover:bg-[#25221d] dark:hover:text-[#eae6df] border border-transparent"
+                      ? "bg-[#0D2659] text-white border border-[#1B408A]"
+                      : "bg-transparent text-[#A4B5C4] hover:bg-[#0D2659]/50 hover:text-white border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span className="text-xs">{group.icon}</span>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F172A] dark:text-[#d5cfc5]">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#CDD5DB]">
                       {group.title}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {totalGroupBadge > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-white dark:bg-[#2e2a24] text-[#9E7238] dark:text-[#c59b6d] border border-[#CBD5E1] dark:border-[#3e3830]">
+                      <span className="px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-[#E3C39D] text-[#071739]">
                         {totalGroupBadge}
                       </span>
                     )}
                     <span
-                      className={`text-[9px] text-[#64748B] dark:text-[#787165] transition-transform duration-200 ${
+                      className={`text-[9px] text-[#A4B5C4] transition-transform duration-200 ${
                         isCollapsed ? "-rotate-90" : "rotate-0"
                       }`}
                     >
@@ -4427,15 +4427,28 @@ export default function App() {
                   <div className="space-y-1 pt-0.5 pl-1.5">
                     {permittedItems.map((item) => {
                       const isActive = activeTab === item.id;
+                      const workspaceRaisedVariant =
+                        item.id === "COMMAND_CENTER"
+                          ? "raised-midnight"
+                          : item.id === "CONSIGNMENTS"
+                          ? "raised-warm"
+                          : item.id === "CATALOGUE_INVENTORY"
+                          ? "raised-slate"
+                          : item.id === "FULFILLMENT"
+                          ? "raised-sky"
+                          : item.id === "CLIENT_CONCIERGE"
+                          ? "raised-sand"
+                          : "raised-midnight";
+
                       return (
                         <button
                           key={item.id}
                           type="button"
                           onClick={() => setActiveTab(item.id)}
-                          className={`group relative flex items-center justify-between w-full px-3 py-2 text-xs rounded-md transition-all select-none ${
+                          className={`group relative flex items-center justify-between w-full px-3 py-2 text-xs rounded-xl transition-all select-none ${
                             isActive
-                              ? "bg-white text-[#0F172A] dark:bg-[#2A2E39] dark:text-[#F8FAFC] border-l-4 border-l-[#9E7238] dark:border-l-[#E0B26E] border-y border-r border-[#CBD5E1] dark:border-[#384152] shadow-xs pl-2.5 font-bold"
-                              : "text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F8FAFC] hover:bg-slate-200/50 dark:hover:bg-[#1E222B] border-l-4 border-l-transparent border-y border-r border-transparent hover:border-[#CBD5E1] dark:hover:border-[#332f28] font-medium"
+                              ? `raised-btn ${workspaceRaisedVariant} font-bold text-white shadow-md border-l-4 border-l-white`
+                              : "text-[#CDD5DB] hover:text-white hover:bg-[#0E2554]/60 border-l-4 border-l-transparent font-medium"
                           }`}
                         >
                           <span className="truncate">{item.label}</span>
@@ -4443,12 +4456,12 @@ export default function App() {
                             <span
                               className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold ${
                                 isActive
-                                  ? "bg-[#9E7238] text-white dark:bg-[#E0B26E] dark:text-[#0E1013]"
+                                  ? "bg-black/25 text-white"
                                   : item.badgeColor === "amber"
-                                  ? "bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950/70 dark:text-amber-300 dark:border-amber-800/60"
+                                  ? "bg-amber-400 text-amber-950 font-bold"
                                   : item.badgeColor === "rose"
-                                  ? "bg-rose-100 text-rose-900 border border-rose-300 dark:bg-rose-950/70 dark:text-rose-300 dark:border-rose-800/60"
-                                  : "bg-white dark:bg-[#2a2722] text-[#9E7238] dark:text-[#c59b6d] border border-[#CBD5E1] dark:border-[#38332c]"
+                                  ? "bg-rose-500 text-white font-bold"
+                                  : "bg-[#E3C39D] text-[#071739] font-bold"
                               }`}
                             >
                               {item.badge}
@@ -4465,22 +4478,22 @@ export default function App() {
         </div>
 
         {/* Bottom: Subtle Parent Entity Attribution & Storefront Link */}
-        <div className="p-4 border-t border-[#CBD5E1] dark:border-[#38332c] bg-white/90 dark:bg-[#1a1816]/80 space-y-2.5">
-          <div className="flex items-center justify-between text-[11px] text-[#64748B] dark:text-[#787165]">
+        <div className="p-4 border-t border-[#142E66] dark:border-[#142850] bg-[#05112B] dark:bg-[#030815] space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] text-[#A4B5C4]">
             <span className="text-[10px]">A business unit of</span>
             <img
               src="/vdesign-dark.png"
               alt="VDesign"
-              className="h-3.5 w-auto object-contain dark:invert opacity-75 hover:opacity-100 transition-opacity"
+              className="h-3.5 w-auto object-contain invert opacity-75 hover:opacity-100 transition-opacity"
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] text-[#64748B] dark:text-[#787165] pt-2 border-t border-[#E2E8F0] dark:border-[#2d2923]">
+          <div className="flex items-center justify-between text-[10px] text-[#A4B5C4] pt-2 border-t border-[#142E66]">
             <span>v1.2.0 · Operations</span>
             <a
               href={getStorefrontUrl("/")}
               target="_blank"
               rel="noreferrer"
-              className="text-[#9E7238] dark:text-[#c59b6d] hover:underline flex items-center gap-1 font-medium"
+              className="text-[#E3C39D] hover:underline flex items-center gap-1 font-semibold"
             >
               Storefront ↗
             </a>
@@ -4491,16 +4504,16 @@ export default function App() {
       {/* RIGHT WORKSPACE COLUMN */}
       <div className="flex-1 min-w-0 flex flex-col min-h-screen">
         {/* Top Staff Operational Bar */}
-        <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#1e1c19]/95 backdrop-blur-md border-b border-[#CBD5E1] dark:border-[#38332c] px-6 h-16 flex items-center justify-between shadow-2xs">
+        <header className="sticky top-0 z-30 bg-[#FAF8F5]/95 dark:bg-[#091B3E]/95 backdrop-blur-md border-b border-[#CDD5DB]/80 dark:border-[#142850] px-6 h-16 flex items-center justify-between shadow-2xs">
           {/* Active Section & Breadcrumb */}
           <div className="flex items-center gap-3">
-            <div className="text-xs text-[#64748B] dark:text-[#a8a093]">
+            <div className="text-xs text-[#4B6382] dark:text-[#A4B5C4]">
               <span>{currentTabMeta.group}</span>
-              <span className="mx-2 text-[#CBD5E1] dark:text-[#464037]">/</span>
-              <span className="font-semibold text-[#0F172A] dark:text-white">{currentTabMeta.label}</span>
+              <span className="mx-2 text-[#CDD5DB] dark:text-[#234078]">/</span>
+              <span className="font-bold text-[#071739] dark:text-[#F4EFE6]">{currentTabMeta.label}</span>
             </div>
             {currentTabMeta.badge !== undefined && currentTabMeta.badge > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#9E7238]/15 dark:bg-[#c59b6d]/20 text-[#825821] dark:text-[#c59b6d] border border-[#9E7238]/30 dark:border-[#c59b6d]/40">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#A68868]/15 dark:bg-[#E3C39D]/20 text-[#A68868] dark:text-[#E3C39D] border border-[#A68868]/30 dark:border-[#E3C39D]/40">
                 {currentTabMeta.badge}
               </span>
             )}
@@ -4512,7 +4525,7 @@ export default function App() {
             <ThemeSwitcher />
 
             {/* Sync Pill & Button */}
-            <div className="flex items-center gap-2 bg-[#F8FAFC] dark:bg-[#24211d] border border-[#CBD5E1] dark:border-[#38332c] px-2.5 py-1 rounded-lg text-xs shadow-2xs">
+            <div className="raised-btn raised-neutral px-3 py-1 text-xs gap-2">
               <span
                 className={`h-2 w-2 rounded-full ${
                   backendStatus === "connected"
@@ -4522,33 +4535,33 @@ export default function App() {
                     : "bg-rose-500"
                 }`}
               />
-              <span className="text-[11px] text-[#475569] dark:text-[#a8a093] hidden sm:inline font-medium">
+              <span className="text-[11px] text-[#4B6382] dark:text-[#A4B5C4] hidden sm:inline font-semibold">
                 {backendStatus === "connected"
                   ? "PostgreSQL Synced"
                   : backendStatus === "connecting"
                   ? "Syncing..."
                   : "Offline"}
               </span>
-              <span className="text-[10px] text-[#9E7238] dark:text-[#c59b6d] font-mono hidden md:inline font-semibold" title="Auto-syncs in seconds">
+              <span className="text-[10px] text-[#A68868] dark:text-[#E3C39D] font-mono hidden md:inline font-bold" title="Auto-syncs in seconds">
                 {syncCountdown}s
               </span>
               <button
                 type="button"
                 onClick={handleManualSync}
                 title="Sync state from Storefront API (auto-syncs every 60s, click to reset)"
-                className="text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-[#2a2722] hover:bg-[#F1F5F9] dark:hover:bg-[#35312b] text-[#0F172A] dark:text-[#eae6df] border border-[#CBD5E1] dark:border-[#464037] transition-colors shadow-2xs font-semibold cursor-pointer"
+                className="raised-btn raised-midnight text-[10px] text-white px-2 py-0.5 font-bold"
               >
                 Sync
               </button>
             </div>
 
             {/* Staff User Switcher */}
-            <div className="flex items-center gap-2.5 pl-2 border-l border-[#CBD5E1] dark:border-[#38332c]">
+            <div className="flex items-center gap-2.5 pl-2 border-l border-[#CDD5DB]/80 dark:border-[#142850]">
               <div className="text-right">
                 <select
                   value={currentStaff.id}
                   onChange={(e) => handleStaffChange(e.target.value)}
-                  className="bg-white dark:bg-[#24211d] border border-[#CBD5E1] dark:border-[#38332c] rounded-lg px-2.5 py-1 text-xs font-semibold text-[#0F172A] dark:text-white focus:outline-none focus:border-[#9E7238] dark:focus:border-[#c59b6d] cursor-pointer shadow-2xs"
+                  className="bg-white dark:bg-[#071533] border border-[#CDD5DB]/80 dark:border-[#142850] rounded-xl px-2.5 py-1 text-xs font-semibold text-[#071739] dark:text-white focus:outline-none focus:border-[#4B6382] cursor-pointer shadow-xs"
                 >
                   {STAFF_USERS.map((user) => (
                     <option key={user.id} value={user.id}>
@@ -4556,9 +4569,9 @@ export default function App() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[10px] text-emerald-700 dark:text-[#10b981] pt-0.5 text-right font-medium">● {currentStaff.roleLabel}</p>
+                <p className="text-[10px] text-emerald-700 dark:text-[#10b981] pt-0.5 text-right font-bold">● {currentStaff.roleLabel}</p>
               </div>
-              <div className="h-8 w-8 rounded-full bg-white dark:bg-[#2a2722] border border-[#CBD5E1] dark:border-[#464037] flex items-center justify-center text-xs font-bold text-[#9E7238] dark:text-[#c59b6d] shadow-2xs">
+              <div className="raised-btn raised-sand h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold text-[#071739]">
                 {currentStaff.avatarInitials}
               </div>
             </div>
@@ -4606,8 +4619,8 @@ export default function App() {
             <>
         {/* WORKSPACE SUB-NAVIGATION HEADER */}
         {activeTab !== "COMMAND_CENTER" && (
-          <div className="mb-6 pb-3 border-b border-[#CBD5E1] dark:border-[#38332c] flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="mb-6 pb-3 border-b border-[#CDD5DB]/80 dark:border-[#142850] flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2.5 flex-wrap">
               {activeTab === "CONSIGNMENTS" && (
                 <>
                   <button
@@ -4615,12 +4628,12 @@ export default function App() {
                     onClick={() => setConsignmentsSubTab("ORDERS")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       consignmentsSubTab === "ORDERS"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-midnight text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>📦 Consignments Master</span>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-white/20 font-mono font-bold">
                       {orders.length}
                     </span>
                   </button>
@@ -4629,13 +4642,13 @@ export default function App() {
                     onClick={() => setConsignmentsSubTab("PRODUCTION")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       consignmentsSubTab === "PRODUCTION"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-warm text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>🔨 Workshop Queue &amp; 7-Day Grace</span>
                     {stats.mtoGraceCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-500 text-white font-mono font-bold">
+                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-600 text-white font-mono font-bold">
                         {stats.mtoGraceCount}
                       </span>
                     )}
@@ -4650,12 +4663,12 @@ export default function App() {
                     onClick={() => setCatalogueSubTab("CATALOGUE")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       catalogueSubTab === "CATALOGUE"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-slate text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>🏛️ Architectural Catalogue &amp; Editions</span>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-white/20 font-mono font-bold">
                       {catalogue.length}
                     </span>
                   </button>
@@ -4664,12 +4677,12 @@ export default function App() {
                     onClick={() => setCatalogueSubTab("INVENTORY")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       catalogueSubTab === "INVENTORY"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-sand text-[#071739] shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>📐 Physical Stock Ledger &amp; Bays</span>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/15 font-mono font-bold">
                       {inventory.length}
                     </span>
                   </button>
@@ -4683,8 +4696,8 @@ export default function App() {
                     onClick={() => setFulfillmentSubTab("DISPATCH")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       fulfillmentSubTab === "DISPATCH"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-midnight text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>🚚 Fragile Crating &amp; Carrier AWB</span>
@@ -4694,12 +4707,12 @@ export default function App() {
                     onClick={() => setFulfillmentSubTab("PINCODES")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       fulfillmentSubTab === "PINCODES"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-sky text-[#071739] shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>📍 PIN Delivery Zones &amp; Serviceability</span>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/15 font-mono font-bold">
                       {stats.serviceablePinsCount}
                     </span>
                   </button>
@@ -4713,12 +4726,12 @@ export default function App() {
                     onClick={() => setConciergeSubTab("CUSTOMERS")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       conciergeSubTab === "CUSTOMERS"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-slate text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>👥 Patrons 360 &amp; Guest Registry</span>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-white/20 font-mono font-bold">
                       {customers.length}
                     </span>
                   </button>
@@ -4727,13 +4740,13 @@ export default function App() {
                     onClick={() => setConciergeSubTab("TICKETS")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       conciergeSubTab === "TICKETS"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-rose text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>💬 Support &amp; Care Tickets</span>
                     {stats.openTicketsCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-500 text-white font-mono font-bold">
+                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-white text-rose-800 font-mono font-bold">
                         {stats.openTicketsCount}
                       </span>
                     )}
@@ -4743,12 +4756,12 @@ export default function App() {
                     onClick={() => setConciergeSubTab("PROPOSALS")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       conciergeSubTab === "PROPOSALS"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-warm text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>📜 Bespoke RFQs &amp; 30-Day Quotes</span>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-white/20 font-mono font-bold">
                       {inquiries.length + proposals.length}
                     </span>
                   </button>
@@ -4762,8 +4775,8 @@ export default function App() {
                     onClick={() => setGovernanceSubTab("SETTINGS")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       governanceSubTab === "SETTINGS"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-midnight text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>🏛️ Studio Entity &amp; Infrastructure</span>
@@ -4773,12 +4786,12 @@ export default function App() {
                     onClick={() => setGovernanceSubTab("AUDIT")}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                       governanceSubTab === "AUDIT"
-                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
-                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                        ? "raised-btn raised-slate text-white shadow-md font-bold"
+                        : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                     }`}
                   >
                     <span>📜 Immutable Audit Registry</span>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-white/20 font-mono font-bold">
                       {auditLogs.length}
                     </span>
                   </button>
@@ -4786,7 +4799,7 @@ export default function App() {
               )}
             </div>
 
-            <span className="text-[11px] text-[#64748B] dark:text-[#787165] font-mono hidden sm:inline">
+            <span className="text-[11px] text-[#4B6382] dark:text-[#A4B5C4] font-mono hidden sm:inline">
               Workspace · {activeTab}
             </span>
           </div>
@@ -4817,28 +4830,27 @@ export default function App() {
           const balPct = Math.round((commercialFinancials.balancePending / totalCashFlow) * 100);
           const refPct = Math.max(0, 100 - (settledPct + advPct + balPct));
 
-          // Pipeline stage counts for velocity chart (strictly active pipeline, excluding cancelled/refunded)
           // Pipeline stage counts for velocity chart (strictly active production gates)
           const pipelineStages = [
-            { label: "Grace Hold", count: stats.mtoGraceCount, color: "#f59e0b" },
-            { label: "Crafting", count: stats.inProductionCount, color: "#c59b6d" },
+            { label: "Grace Hold", count: stats.mtoGraceCount, color: "#A68868" },
+            { label: "Crafting", count: stats.inProductionCount, color: "#4B6382" },
             { label: "QC Done", count: orders.filter((o) => o.status === "PRODUCTION_COMPLETED").length, color: "#10b981" },
-            { label: "Ready AWB", count: orders.filter((o) => o.status === "AWAITING_DISPATCH").length, color: "#38bdf8" },
-            { label: "In Transit", count: orders.filter((o) => o.status === "DISPATCHED").length, color: "#818cf8" },
-            { label: "Delivered", count: orders.filter((o) => o.status === "DELIVERED").length, color: "#34d399" },
+            { label: "Ready AWB", count: orders.filter((o) => o.status === "AWAITING_DISPATCH").length, color: "#A4B5C4" },
+            { label: "In Transit", count: orders.filter((o) => o.status === "DISPATCHED").length, color: "#071739" },
+            { label: "Delivered", count: orders.filter((o) => o.status === "DELIVERED").length, color: "#E3C39D" },
           ];
           const maxStageCount = Math.max(1, ...pipelineStages.map((s) => s.count));
 
           return (
             <div className="space-y-8">
               {/* Header & Controls */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#38332c]">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#CDD5DB]/80 dark:border-[#142850]">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-[#c59b6d] tracking-widest block">
+                  <span className="text-[10px] uppercase font-bold text-[#A68868] dark:text-[#E3C39D] tracking-widest block">
                     Studio Operations Cockpit
                   </span>
-                  <h2 className="text-xl font-bold text-white tracking-tight">Studio Overview</h2>
-                  <p className="text-xs text-[#a8a093]">
+                  <h2 className="text-xl font-bold text-[#071739] dark:text-white tracking-tight">Studio Overview</h2>
+                  <p className="text-xs text-[#4B6382] dark:text-[#A4B5C4]">
                     Cross-functional telemetry, live operational exceptions, and role-authorized executive metrics.
                   </p>
                 </div>
@@ -4847,7 +4859,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setIsProposalModalOpen(true)}
-                      className="px-3 py-1.5 rounded-lg bg-[#2a2722] hover:bg-[#332f29] text-[#eae6df] border border-[#464037] text-xs font-semibold transition-colors flex items-center gap-1.5"
+                      className="raised-btn raised-sand text-xs font-bold px-3 py-1.5 transition-all flex items-center gap-1.5 shadow-sm"
                     >
                       <span>+</span>
                       <span>New Custom Quote</span>
@@ -4857,7 +4869,7 @@ export default function App() {
                     type="button"
                     onClick={handleManualSync}
                     title="Click to sync immediately (auto-syncs every 60s, resets timer)"
-                    className="px-3 py-1.5 rounded-lg bg-[#c59b6d] hover:bg-[#d6aa7c] text-[#181715] text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
+                    className="raised-btn raised-warm text-xs font-bold px-3 py-1.5 transition-all flex items-center gap-1.5 shadow-sm"
                   >
                     <span>↻</span>
                     <span>Sync Telemetry</span>
@@ -4869,9 +4881,20 @@ export default function App() {
               </div>
 
               {/* Domain Filter Bar (Role-Filtered) */}
-              <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-[#1e1c19] border border-[#38332c]">
+              <div className="flex flex-wrap items-center gap-2.5 p-2 rounded-2xl bg-white/60 dark:bg-[#071533]/60 border border-[#CDD5DB]/80 dark:border-[#142850]">
                 {domainTabs.map((tab) => {
                   const isActive = overviewDomainFilter === tab.id;
+                  const variantClass =
+                    tab.id === "URGENT"
+                      ? "raised-rose"
+                      : tab.id === "COMMERCIAL"
+                      ? "raised-sand"
+                      : tab.id === "WORKSHOP"
+                      ? "raised-warm"
+                      : tab.id === "OPERATIONS"
+                      ? "raised-slate"
+                      : "raised-midnight";
+
                   return (
                     <button
                       key={tab.id}
@@ -4880,10 +4903,10 @@ export default function App() {
                         setOverviewDomainFilter(tab.id);
                         if (tab.id !== "URGENT") setUrgentCategoryFilter("ALL");
                       }}
-                      className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
                         isActive
-                          ? "bg-white text-[#18181B] dark:bg-[#252B37] dark:text-[#F8FAFC] border-l-3 border-l-[#9E7238] dark:border-l-[#E0B26E] border-y border-r border-[#D6CFC4] dark:border-[#3A4354] shadow-xs"
-                          : "text-[#5C5549] dark:text-[#94A3B8] hover:text-[#18181B] dark:hover:text-[#F8FAFC] hover:bg-[#EDE9E1] dark:hover:bg-[#1E222B] border border-transparent"
+                          ? `raised-btn ${variantClass} shadow-md`
+                          : "raised-btn raised-neutral text-[#4B6382] dark:text-[#A4B5C4]"
                       }`}
                     >
                       <span>{tab.icon}</span>
@@ -4892,10 +4915,10 @@ export default function App() {
                         <span
                           className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
                             tab.highlight && tab.count > 0
-                              ? "bg-rose-600 text-white shadow-2xs"
+                              ? "bg-rose-600 text-white shadow-2xs font-mono"
                               : isActive
-                              ? "bg-[#EDE9E1] text-[#825821] dark:bg-[#1A1D25] dark:text-[#E0B26E] border border-[#D6CFC4] dark:border-[#3A4354]"
-                              : "bg-[#EDE9E1] text-[#5C5549] dark:bg-[#2a2722] dark:text-[#94A3B8]"
+                              ? "bg-black/20 text-white font-mono"
+                              : "bg-[#CDD5DB]/60 text-[#071739] dark:bg-[#142850] dark:text-[#A4B5C4] font-mono"
                           }`}
                         >
                           {tab.count}
@@ -6697,7 +6720,7 @@ export default function App() {
                                     href={getStorefrontUrl(`/orders/${order.id}/invoice?contact=${encodeURIComponent(order.email || "")}`)}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="px-2.5 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] font-semibold transition-colors flex items-center gap-1 shrink-0"
+                                    className="raised-btn raised-emerald px-2.5 py-1 text-[11px] font-bold text-white shadow-xs flex items-center gap-1 shrink-0"
                                     title="Open and print statutory Rule 53 GST Credit Note"
                                   >
                                     <span>Rule 53 CN</span>
@@ -6722,7 +6745,7 @@ export default function App() {
                                         setCancelOrderUtr("");
                                         setCancelOrderGateway("PHONEPE_REFUND");
                                       }}
-                                      className="px-2 py-1 rounded-lg bg-red-950/50 hover:bg-red-900/70 text-red-300 border border-red-800/60 text-[11px] font-semibold transition-colors shrink-0"
+                                      className="raised-btn raised-rose px-2.5 py-1 text-[11px] font-bold text-white shadow-xs shrink-0"
                                       title="Cancel consignment and process 100% pre-production refund"
                                     >
                                       Cancel ✕
@@ -6731,7 +6754,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setSelectedOrder(order)}
-                                  className="px-2.5 py-1 rounded-lg bg-[#2a2a30] hover:bg-[#34343c] text-white text-[11px] font-semibold transition-colors shrink-0"
+                                  className="raised-btn raised-neutral px-2.5 py-1 text-[11px] font-bold text-[#071739] dark:text-white shadow-xs shrink-0"
                                 >
                                   Inspect →
                                 </button>
@@ -12350,7 +12373,7 @@ export default function App() {
                       setCancelOrderUtr("");
                       setCancelOrderGateway("PHONEPE_REFUND");
                     }}
-                    className="px-4 py-2 rounded-xl bg-red-950/70 text-xs font-semibold text-red-300 border border-red-800 hover:bg-red-900 transition-colors shadow-sm"
+                    className="raised-btn raised-rose px-4 py-2 text-xs font-bold text-white shadow-md"
                   >
                     Cancel Order &amp; 100% Refund ✕
                   </button>
@@ -12358,7 +12381,7 @@ export default function App() {
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="px-5 py-2 rounded-xl bg-[#38332c] text-xs font-semibold text-white hover:bg-[#464037]"
+                className="raised-btn raised-neutral px-5 py-2 text-xs font-bold text-[#071739] dark:text-white shadow-xs"
               >
                 Close Inspector
               </button>
@@ -16435,14 +16458,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setCancelOrderModal(null)}
-                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#2a2722] text-xs font-semibold text-slate-600 dark:text-[#a8a093] hover:text-slate-900 dark:hover:text-white"
+                    className="raised-btn raised-neutral px-4 py-2 text-xs font-semibold text-[#4B6382] dark:text-[#A4B5C4]"
                   >
                     Keep Order Active
                   </button>
                   <button
                     type="submit"
                     disabled={isCancellingOrder}
-                    className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs transition-colors disabled:opacity-50 shadow-sm"
+                    className="raised-btn raised-rose px-5 py-2 text-white font-bold text-xs shadow-md disabled:opacity-50"
                   >
                     {isCancellingOrder ? "Processing Refund..." : "Confirm & Process 100% Refund"}
                   </button>
