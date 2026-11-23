@@ -3,21 +3,39 @@ import { prisma } from "@tavistra/db";
 
 export async function GET() {
   try {
-    const products = await prisma.product.findMany({
-      include: {
-        category: true,
-        images: {
-          orderBy: { sortOrder: "asc" },
-        },
-        variants: {
-          include: {
-            inventoryLedger: true,
+    const [products, zoneSettings] = await Promise.all([
+      prisma.product.findMany({
+        include: {
+          category: true,
+          images: {
+            orderBy: { sortOrder: "asc" },
           },
-          orderBy: { createdAt: "asc" },
+          variants: {
+            include: {
+              inventoryLedger: true,
+            },
+            orderBy: { createdAt: "asc" },
+          },
         },
-      },
-      orderBy: { createdAt: "asc" },
-    });
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.systemSetting.findMany({
+        where: {
+          key: { startsWith: "PRODUCT_DELIVERY_ZONES_" },
+        },
+      }),
+    ]);
+
+    const zoneMap = new Map<string, string[]>();
+    for (const setting of zoneSettings) {
+      const prodId = setting.key.replace("PRODUCT_DELIVERY_ZONES_", "");
+      try {
+        const parsed = JSON.parse(setting.value);
+        if (Array.isArray(parsed)) {
+          zoneMap.set(prodId, parsed);
+        }
+      } catch {}
+    }
 
     const items = products.map((p) => {
       const primaryVariant = p.variants[0];
@@ -35,6 +53,14 @@ export async function GET() {
       const maxPrice = variantPrices.length > 0 ? Math.max(...variantPrices) : Number(p.taxInclusivePrice);
 
       const primaryImage = p.images.find((img) => img.isPrimary) || p.images[0];
+
+      const allowedDeliveryZones = zoneMap.get(p.id) || [
+        "ZONE_A",
+        "ZONE_B",
+        "ZONE_C",
+        "ZONE_D",
+        "ZONE_E",
+      ];
 
       return {
         id: p.id,
@@ -62,6 +88,7 @@ export async function GET() {
         weightGrams: p.weightGrams,
         packedWeightKg: Math.round((p.weightGrams / 1000 + 0.4) * 10) / 10,
         packedVolumetricKg: Math.round(((p.lengthMm * p.widthMm * p.heightMm) / 5000000) * 10) / 10,
+        allowedDeliveryZones,
         returnPolicy:
           p.isReturnable && typeof p.returnWindowDays === "number" && p.returnWindowDays > 0
             ? `${p.returnWindowDays}-Day Return Guarantee`
@@ -109,10 +136,20 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   try {
     const body = await request.json();
-    const { id, isPublished, priceRupees, fullDescription, staffName } = body;
+    const { id, isPublished, priceRupees, fullDescription, staffName, allowedDeliveryZones } = body;
 
     if (!id) {
       return NextResponse.json({ error: "Product id is required" }, { status: 400 });
+    }
+
+    const targetProduct = await prisma.product.findFirst({
+      where: {
+        OR: [{ id }, { slug: id }, { sku: id }],
+      },
+    });
+
+    if (!targetProduct) {
+      return NextResponse.json({ error: `Product '${id}' not found in catalogue database` }, { status: 404 });
     }
 
     const updateData: {
@@ -131,35 +168,54 @@ export async function PATCH(request: NextRequest) {
       updateData.fullDescription = fullDescription;
     }
 
-    const targetProduct = await prisma.product.findFirst({
-      where: {
-        OR: [{ id }, { slug: id }, { sku: id }],
-      },
-    });
-
-    if (!targetProduct) {
-      return NextResponse.json({ error: `Product '${id}' not found in catalogue database` }, { status: 404 });
+    let updated = targetProduct;
+    if (Object.keys(updateData).length > 0) {
+      updated = await prisma.product.update({
+        where: { id: targetProduct.id },
+        data: updateData,
+      });
     }
 
-    const updated = await prisma.product.update({
-      where: { id: targetProduct.id },
-      data: updateData,
-    });
+    // Persist Delivery Zone Governance if provided
+    if (Array.isArray(allowedDeliveryZones)) {
+      await prisma.systemSetting.upsert({
+        where: {
+          key: `PRODUCT_DELIVERY_ZONES_${targetProduct.id}`,
+        },
+        update: {
+          value: JSON.stringify(allowedDeliveryZones),
+        },
+        create: {
+          key: `PRODUCT_DELIVERY_ZONES_${targetProduct.id}`,
+          value: JSON.stringify(allowedDeliveryZones),
+        },
+      });
+    }
 
     // Immutable audit record
     await prisma.auditLog.create({
       data: {
-        action: typeof isPublished === "boolean" ? "CATALOGUE_PUBLISH_TOGGLE" : "CATALOGUE_SPEC_UPDATE",
+        action:
+          Array.isArray(allowedDeliveryZones)
+            ? "ZONE_GOVERNANCE_UPDATE"
+            : typeof isPublished === "boolean"
+            ? "CATALOGUE_PUBLISH_TOGGLE"
+            : "CATALOGUE_SPEC_UPDATE",
         entityType: "Product",
-        entityId: updated.slug,
+        entityId: targetProduct.slug,
         payloadJson: JSON.stringify({
           updatedFields: updateData,
+          allowedDeliveryZones: allowedDeliveryZones || undefined,
           staff: staffName || "Admin Staff",
         }),
       },
     });
 
-    return NextResponse.json({ success: true, product: updated });
+    return NextResponse.json({
+      success: true,
+      product: updated,
+      allowedDeliveryZones: allowedDeliveryZones || undefined,
+    });
   } catch (error) {
     console.error("PATCH /api/admin/catalogue error:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

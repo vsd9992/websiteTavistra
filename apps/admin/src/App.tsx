@@ -398,7 +398,7 @@ export default function App() {
   const [tempPrime, setTempPrime] = useState("25000");
 
   // Client Dossier Communication State
-  const [dossierTab, setDossierTab] = useState<"HISTORY" | "COMMUNICATIONS">("HISTORY");
+  const [dossierTab, setDossierTab] = useState<"HISTORY" | "COMMUNICATIONS" | "TICKETS" | "QUOTES">("HISTORY");
   const [composeSubject, setComposeSubject] = useState("");
   const [composeBody, setComposeBody] = useState("");
   const [simulateReplyBody, setSimulateReplyBody] = useState("");
@@ -411,48 +411,7 @@ export default function App() {
     body: string;
     channel: "EMAIL";
     timestamp: string;
-  }>>([
-    {
-      id: "comm_01",
-      customerEmail: "vikramaditya@studiovishnu.in",
-      sender: "STUDIO",
-      senderName: "Tavistra Studio Concierge",
-      subject: "Bespoke Walnut Console & Crating Schedule",
-      body: "Dear Ar. Vikramaditya, your custom walnut console table has completed final hand-rubbed wax finish and is scheduled for museum-grade timber crating tomorrow morning.",
-      channel: "EMAIL",
-      timestamp: "17 Nov 2026, 11:30 AM",
-    },
-    {
-      id: "comm_02",
-      customerEmail: "vikramaditya@studiovishnu.in",
-      sender: "CUSTOMER",
-      senderName: "Ar. Vikramaditya Sharma",
-      subject: "Re: Bespoke Walnut Console & Crating Schedule",
-      body: "Thank you for the update. Our site supervisor at Studio Vishnu will be present to receive and inspect the insured crate at our Hauz Khas facility.",
-      channel: "EMAIL",
-      timestamp: "17 Nov 2026, 02:15 PM",
-    },
-    {
-      id: "comm_03",
-      customerEmail: "vs@vs.vs",
-      sender: "STUDIO",
-      senderName: "Tavistra Studio Concierge",
-      subject: "Consignment Grace Period Confirmation",
-      body: "Greetings. Your made-to-order architectural consignment has entered the statutory 24-hour review window. Workshop fabrication begins automatically upon grace expiry.",
-      channel: "EMAIL",
-      timestamp: "18 Nov 2026, 09:00 AM",
-    },
-    {
-      id: "comm_04",
-      customerEmail: "fdsf@gfdg.hjg",
-      sender: "STUDIO",
-      senderName: "Tavistra Accounts Desk",
-      subject: "Statutory 100% Refund Processed",
-      body: "Dear Patron, your cancellation during the cooling grace period has been processed. Statutory 100% refund of ₹1,29,504 has been credited to your source account.",
-      channel: "EMAIL",
-      timestamp: "18 Nov 2026, 10:45 AM",
-    },
-  ]);
+  }>>([]);
 
   // Product Review Modal
   const [reviewedProduct, setReviewedProduct] = useState<CatalogueItem | null>(null);
@@ -512,14 +471,16 @@ export default function App() {
     }
   }, [reviewedProduct?.id]);
 
-  // Delivery zone governance toggle (Zones A to E)
+  // Delivery zone governance toggle (Zones A to E) with PostgreSQL persistence
   const handleToggleProductZone = (productId: string, zoneCode: string) => {
+    let nextZones: string[] = [];
     setCatalogue((prev) =>
       prev.map((p) => {
         if (p.id !== productId) return p;
         const current = p.allowedDeliveryZones || ["ZONE_A", "ZONE_B", "ZONE_C", "ZONE_D", "ZONE_E"];
         const exists = current.includes(zoneCode);
         const next = exists ? current.filter((z) => z !== zoneCode) : [...current, zoneCode];
+        nextZones = next;
         const updated = { ...p, allowedDeliveryZones: next };
         if (reviewedProduct && reviewedProduct.id === productId) {
           setReviewedProduct(updated);
@@ -533,6 +494,21 @@ export default function App() {
         return updated;
       })
     );
+
+    // Persist to PostgreSQL backend via PATCH /api/admin/catalogue
+    if (nextZones.length > 0) {
+      void fetchJson("/api/admin/catalogue", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: productId,
+          allowedDeliveryZones: nextZones,
+          staffName: currentStaff.name,
+        }),
+      }).catch((err) => {
+        console.warn("Failed to persist delivery zone update to backend:", err);
+      });
+    }
   };
 
   // Helper to record audit log
@@ -577,8 +553,8 @@ export default function App() {
         if (Array.isArray(d.catalogue)) setCatalogue(d.catalogue);
       }),
       fetchJson<{ items?: InventoryItem[]; movements?: StockMovementRecord[] }>("/api/admin/inventory").then((d) => {
-        if (Array.isArray(d.items) && d.items.length > 0) setInventory(d.items);
-        if (Array.isArray(d.movements) && d.movements.length > 0) setStockMovements(d.movements);
+        if (Array.isArray(d.items)) setInventory(d.items);
+        if (Array.isArray(d.movements)) setStockMovements(d.movements);
       }),
       fetchJson<{ pincodes?: PincodeEntry[] }>("/api/admin/pincodes").then((d) => {
         if (Array.isArray(d.pincodes)) setPincodes(d.pincodes);
@@ -12879,7 +12855,24 @@ export default function App() {
         const clientOrders = orders.filter((o) => (o.email || "").toLowerCase().trim() === clientEmail);
         const clientInquiries = inquiries.filter((i) => (i.email || "").toLowerCase().trim() === clientEmail);
         const clientProposals = proposals.filter((p) => (p.customerEmail || "").toLowerCase().trim() === clientEmail);
-        const clientMessages = customerCommunications.filter((m) => m.customerEmail.toLowerCase().trim() === clientEmail);
+        const clientTickets = tickets.filter((t) => (t.email || "").toLowerCase().trim() === clientEmail);
+        const ticketMessages = clientTickets.flatMap((t) =>
+          t.messages.map((m) => ({
+            id: m.id,
+            customerEmail: t.email,
+            sender: m.sender as "STUDIO" | "CUSTOMER",
+            senderName: m.authorName,
+            subject: `[${t.ticketNumber}] ${t.subject}`,
+            body: m.text,
+            channel: "EMAIL" as const,
+            timestamp: m.timestamp,
+            ticketId: t.id,
+            ticketNumber: t.ticketNumber,
+          }))
+        );
+        const directMessages = customerCommunications.filter((m) => m.customerEmail.toLowerCase().trim() === clientEmail);
+        const allClientMessages = [...ticketMessages, ...directMessages];
+        const clientMessages = allClientMessages;
         const spend = selectedCustomer.lifetimeSpendRupees || 0;
         const totalOrders = selectedCustomer.totalOrders || clientOrders.length;
         const isHighValue = spend >= tierThresholds.enterpriseRupees;
@@ -12928,30 +12921,54 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Dossier Tabs: Overview & Consignments vs Communications & Concierge Desk */}
-              <div className="flex items-center gap-1 bg-[#181715] p-1 rounded-xl border border-[#38332c]">
+              {/* Dossier Tabs: Patron 360 Full Suite */}
+              <div className="flex items-center gap-1.5 bg-[#181715] p-1 rounded-xl border border-[#38332c] flex-wrap">
                 <button
                   type="button"
                   onClick={() => setDossierTab("HISTORY")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
                     dossierTab === "HISTORY"
-                      ? "bg-[#c59b6d] text-[#181715]"
+                      ? "bg-[#c59b6d] text-[#181715] font-bold"
                       : "text-[#a8a093] hover:text-white"
                   }`}
                 >
-                  <span>Dossier &amp; Consignments</span>
-                  <span className="text-[10px] opacity-80">({clientOrders.length} orders)</span>
+                  <span>📦 Consignments</span>
+                  <span className="text-[10px] font-mono opacity-80">({clientOrders.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDossierTab("TICKETS")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
+                    dossierTab === "TICKETS"
+                      ? "bg-[#c59b6d] text-[#181715] font-bold"
+                      : "text-[#a8a093] hover:text-white"
+                  }`}
+                >
+                  <span>💬 Support Care</span>
+                  <span className="text-[10px] font-mono opacity-80">({clientTickets.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDossierTab("QUOTES")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
+                    dossierTab === "QUOTES"
+                      ? "bg-[#c59b6d] text-[#181715] font-bold"
+                      : "text-[#a8a093] hover:text-white"
+                  }`}
+                >
+                  <span>📜 Quotes &amp; RFQs</span>
+                  <span className="text-[10px] font-mono opacity-80">({clientInquiries.length + clientProposals.length})</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setDossierTab("COMMUNICATIONS")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 ${
                     dossierTab === "COMMUNICATIONS"
-                      ? "bg-[#c59b6d] text-[#181715]"
+                      ? "bg-[#c59b6d] text-[#181715] font-bold"
                       : "text-[#a8a093] hover:text-white"
                   }`}
                 >
-                  <span>Concierge Communications</span>
+                  <span>✉️ Communications Log</span>
                   <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded ${
                     dossierTab === "COMMUNICATIONS" ? "bg-[#181715] text-[#c59b6d]" : "bg-[#24211d] text-[#c59b6d]"
                   }`}>
@@ -13195,8 +13212,130 @@ export default function App() {
               )}
 
                 </>
+              ) : dossierTab === "TICKETS" ? (
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center justify-between pb-1 border-b border-[#38332c]">
+                    <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">
+                      Support Care Tickets for {selectedCustomer.name}
+                    </span>
+                    <span className="text-xs text-[#c59b6d] font-mono font-bold">
+                      {clientTickets.length} Total Records
+                    </span>
+                  </div>
+                  {clientTickets.length === 0 ? (
+                    <div className="p-6 text-center rounded-xl bg-[#181715] border border-[#38332c] text-[#787165]">
+                      No care or support tickets recorded for this patron.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {clientTickets.map((t) => (
+                        <div key={t.id} className="p-3.5 rounded-xl bg-[#1e1c19] border border-[#38332c] space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-white text-xs">{t.ticketNumber}</span>
+                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                                t.status === "OPEN"
+                                  ? "bg-rose-950/60 text-rose-300 border-rose-800"
+                                  : t.status === "IN_PROGRESS"
+                                  ? "bg-amber-950/60 text-amber-300 border-amber-800"
+                                  : "bg-emerald-950/60 text-emerald-300 border-emerald-800"
+                              }`}>
+                                {t.status}
+                              </span>
+                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 font-mono">
+                                {t.category.replace(/_/g, " ")}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-[#787165] font-mono">{t.createdAt}</span>
+                          </div>
+                          <p className="text-white font-medium">{t.subject}</p>
+                          <div className="flex items-center justify-between pt-1 border-t border-[#38332c]/50 text-[11px]">
+                            <span className="text-[#a8a093]">{t.messages.length} message(s) in thread</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTicket(t)}
+                              className="text-xs text-[#c59b6d] hover:underline font-semibold flex items-center gap-1"
+                            >
+                              <span>Inspect Ticket Thread ↗</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : dossierTab === "QUOTES" ? (
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center justify-between pb-1 border-b border-[#38332c]">
+                    <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">
+                      Trade RFQs &amp; Locked Proposals for {selectedCustomer.name}
+                    </span>
+                    <span className="text-xs text-[#c59b6d] font-mono font-bold">
+                      {clientInquiries.length + clientProposals.length} Total Records
+                    </span>
+                  </div>
+                  {clientInquiries.length === 0 && clientProposals.length === 0 ? (
+                    <div className="p-6 text-center rounded-xl bg-[#181715] border border-[#38332c] text-[#787165]">
+                      No RFQs or proposals formulated for this patron.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {clientProposals.map((p) => (
+                        <div key={p.id} className="p-3.5 rounded-xl bg-[#1e1c19] border border-[#38332c] space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold text-white text-xs">{p.quoteNumber}</span>
+                              <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
+                                p.status === "ACCEPTED"
+                                  ? "bg-emerald-950/60 text-emerald-300 border-emerald-800"
+                                  : p.status === "ISSUED"
+                                  ? "bg-sky-950/60 text-sky-300 border-sky-800"
+                                  : "bg-amber-950/60 text-amber-300 border-amber-800"
+                              }`}>
+                                {p.status}
+                              </span>
+                            </div>
+                            <span className="text-sm font-mono font-bold text-[#c59b6d]">
+                              {formatPrice(p.versions[p.versions.length - 1]?.quotedAmount || 0)}
+                            </span>
+                          </div>
+                          <p className="text-[#a8a093]">{p.projectSpecifications.slice(0, 140)}...</p>
+                          <div className="flex items-center justify-between pt-1 border-t border-[#38332c]/50 text-[11px]">
+                            <span className="text-[#787165]">Expires: {p.expiresAt}</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProposal(p)}
+                              className="text-xs text-[#c59b6d] hover:underline font-semibold flex items-center gap-1"
+                            >
+                              <span>Inspect 30-Day Quote ↗</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                      {clientInquiries.map((inq) => (
+                        <div key={inq.id} className="p-3 rounded-xl bg-[#181715] border border-[#38332c] space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono text-white text-xs font-semibold">{inq.inquiryNumber || inq.id}</span>
+                            <span className="text-[10px] text-[#787165]">{inq.submittedAt}</span>
+                          </div>
+                          <p className="text-[#a8a093]">{inq.requestedEditions} &bull; {inq.quantityUnits} unit(s)</p>
+                          <div className="flex items-center justify-between pt-1 border-t border-[#38332c]/50 text-[11px]">
+                            <span className="text-amber-400 font-semibold">{inq.status}</span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedInquiry(inq)}
+                              className="text-xs text-[#c59b6d] hover:underline font-semibold"
+                            >
+                              Inspect RFQ ↗
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ) : (
-                /* Tab 2: Communications & Concierge Email Desk */
+                /* Tab 4: Communications & Concierge Email Desk */
                 <div className="space-y-4 text-xs">
                   {/* Notice Banner */}
                   <div className="p-3 rounded-xl bg-[#1e1c19] border border-[#38332c] flex items-center justify-between gap-3">
@@ -13317,31 +13456,71 @@ export default function App() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           if (!composeBody.trim()) return;
+                          const textBody = composeBody.trim();
+                          const subjectText = composeSubject.trim() || "Studio Consignment Notice";
+                          const timestampStr = new Date().toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }) + " IST";
+
                           const newMsg = {
                             id: `comm_${Date.now()}`,
                             customerEmail: clientEmail,
                             sender: "STUDIO" as const,
-                            senderName: "Tavistra Studio Concierge",
-                            subject: composeSubject.trim() || "Studio Consignment Notice",
-                            body: composeBody.trim(),
+                            senderName: currentStaff.name || "Tavistra Studio Concierge",
+                            subject: subjectText,
+                            body: textBody,
                             channel: "EMAIL" as const,
-                            timestamp: new Date().toLocaleDateString("en-IN", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            }),
+                            timestamp: timestampStr,
                           };
                           setCustomerCommunications((prev) => [newMsg, ...prev]);
                           setComposeSubject("");
                           setComposeBody("");
                           setActionFeedback({
                             type: "success",
-                            text: `Email dispatched to ${selectedCustomer.email}. Message logged in patron dossier.`,
+                            text: `Email dispatched to ${selectedCustomer.email}. Persisted to studio dispatch record.`,
                           });
+
+                          // Persist to PostgreSQL backend via TicketMessage
+                          try {
+                            if (clientTickets.length > 0) {
+                              await fetchJson(`/api/tickets/${clientTickets[0].id}/messages`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json", "x-tavistra-admin": "true" },
+                                body: JSON.stringify({
+                                  sender: "STAFF",
+                                  authorName: currentStaff.name || "Studio Concierge",
+                                  text: textBody,
+                                  status: "IN_PROGRESS",
+                                }),
+                              });
+                            } else {
+                              await fetchJson("/api/tickets", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json", "x-tavistra-admin": "true" },
+                                body: JSON.stringify({
+                                  name: selectedCustomer.name || "Patron",
+                                  email: selectedCustomer.email,
+                                  phone: selectedCustomer.phone !== "N/A" ? selectedCustomer.phone : "+91 98765 43210",
+                                  subject: subjectText,
+                                  category: "GENERAL_ASSISTANCE",
+                                  priority: "NORMAL",
+                                  message: textBody,
+                                  isAdminDispatch: true,
+                                  recaptchaToken: "ADMIN_BYPASS",
+                                  termsAccepted: true,
+                                }),
+                              });
+                            }
+                            void syncBackendData();
+                          } catch (err) {
+                            console.warn("Failed to persist communication to ticket backend:", err);
+                          }
                         }}
                         disabled={!composeBody.trim()}
                         className="px-4 py-2 rounded-xl bg-[#c59b6d] text-[#181715] text-xs font-semibold hover:bg-[#d6aa7c] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
