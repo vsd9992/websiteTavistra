@@ -3163,6 +3163,24 @@ export default function App() {
         )
       );
 
+      // Keep Catalogue availableStock in immediate lockstep with inventory adjustment
+      setCatalogue((prev) =>
+        prev.map((cat) => {
+          if (cat.id !== currentItem.productId && !cat.variants?.some((v) => v.id === currentItem.variantId)) {
+            return cat;
+          }
+          const updatedVariants = (cat.variants || []).map((v) =>
+            v.id === currentItem.variantId ? { ...v, stock: newAvailable } : v
+          );
+          const newTotal = updatedVariants.reduce((sum, v) => sum + (v.stock || 0), 0);
+          return {
+            ...cat,
+            availableStock: newTotal,
+            variants: updatedVariants,
+          };
+        })
+      );
+
       if (res.movement) {
         setStockMovements((prev) => [res.movement!, ...prev]);
       } else {
@@ -6162,6 +6180,40 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Clear Filter Label Banner */}
+                {(statusFilter !== "ALL" || modeFilter !== "ALL") && (
+                  <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-[#c59b6d]/10 border border-amber-300 dark:border-[#c59b6d]/40 text-xs text-amber-900 dark:text-[#E0B26E]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <span>🔍</span>
+                        <span>Filtered By:</span>
+                      </span>
+                      {statusFilter !== "ALL" && (
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#181715] font-mono text-[11px] font-bold border border-amber-300 dark:border-[#c59b6d]/40 text-amber-900 dark:text-[#c59b6d]">
+                          Status: {statusFilter.replace(/_/g, " ")}
+                        </span>
+                      )}
+                      {modeFilter !== "ALL" && (
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#181715] text-[11px] font-bold border border-amber-300 dark:border-[#c59b6d]/40 text-amber-900 dark:text-[#c59b6d]">
+                          Mode: {modeFilter === "READY_STOCK" ? "Ready Stock" : "Made to Order"}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter("ALL");
+                        setModeFilter("ALL");
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 dark:bg-[#c59b6d]/20 dark:hover:bg-[#c59b6d]/30 text-amber-900 dark:text-[#E0B26E] font-semibold text-[11px] transition-colors cursor-pointer flex items-center gap-1"
+                      title="Clear all active chart filters"
+                    >
+                      <span>✕</span>
+                      <span>Clear Filter</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* SVG Donut Graphic + Legend */}
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-6 py-2">
                   {/* Donut SVG Ring */}
@@ -6832,6 +6884,30 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+
+                {/* Clear Filter Label Banner */}
+                {workshopFilter !== "ALL" && (
+                  <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-[#c59b6d]/10 border border-amber-300 dark:border-[#c59b6d]/40 text-xs text-amber-900 dark:text-[#E0B26E]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <span>🔍</span>
+                        <span>Filtered By:</span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#181715] font-mono text-[11px] font-bold border border-amber-300 dark:border-[#c59b6d]/40 text-amber-900 dark:text-[#c59b6d]">
+                        Stage: {workshopFilter.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setWorkshopFilter("ALL")}
+                      className="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 dark:bg-[#c59b6d]/20 dark:hover:bg-[#c59b6d]/30 text-amber-900 dark:text-[#E0B26E] font-semibold text-[11px] transition-colors cursor-pointer flex items-center gap-1"
+                      title="Clear active workshop filter"
+                    >
+                      <span>✕</span>
+                      <span>Clear Filter</span>
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row items-center justify-around gap-6 py-2">
                   {/* SVG Donut Visual */}
@@ -7538,6 +7614,40 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+
+                {/* Clear Filter Label Banner */}
+                {(dispatchStatusFilter !== "ALL" || dispatchCarrierFilter !== "ALL") && (
+                  <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-[#c59b6d]/10 border border-amber-300 dark:border-[#c59b6d]/40 text-xs text-amber-900 dark:text-[#E0B26E]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <span>🔍</span>
+                        <span>Filtered By:</span>
+                      </span>
+                      {dispatchStatusFilter !== "ALL" && (
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#181715] font-mono text-[11px] font-bold border border-amber-300 dark:border-[#c59b6d]/40 text-amber-900 dark:text-[#c59b6d]">
+                          Status: {dispatchStatusFilter}
+                        </span>
+                      )}
+                      {dispatchCarrierFilter !== "ALL" && (
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#181715] text-[11px] font-bold border border-amber-300 dark:border-[#c59b6d]/40 text-amber-900 dark:text-[#c59b6d]">
+                          Carrier: {dispatchCarrierFilter}
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDispatchStatusFilter("ALL");
+                        setDispatchCarrierFilter("ALL");
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 dark:bg-[#c59b6d]/20 dark:hover:bg-[#c59b6d]/30 text-amber-900 dark:text-[#E0B26E] font-semibold text-[11px] transition-colors cursor-pointer flex items-center gap-1"
+                      title="Clear active dispatch filters"
+                    >
+                      <span>✕</span>
+                      <span>Clear Filter</span>
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row items-center justify-around gap-6 py-2">
                   {/* SVG Donut Visual */}
@@ -9327,6 +9437,30 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+
+                {/* Clear Filter Label Banner */}
+                {customerFilter !== "ALL" && (
+                  <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-[#c59b6d]/10 border border-amber-300 dark:border-[#c59b6d]/40 text-xs text-amber-900 dark:text-[#E0B26E]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <span>🔍</span>
+                        <span>Filtered By:</span>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#181715] font-mono text-[11px] font-bold border border-amber-300 dark:border-[#c59b6d]/40 text-amber-900 dark:text-[#c59b6d]">
+                        Filter: {customerFilter}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCustomerFilter("ALL")}
+                      className="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 dark:bg-[#c59b6d]/20 dark:hover:bg-[#c59b6d]/30 text-amber-900 dark:text-[#E0B26E] font-semibold text-[11px] transition-colors cursor-pointer flex items-center gap-1"
+                      title="Clear active customer filter"
+                    >
+                      <span>✕</span>
+                      <span>Clear Filter</span>
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex flex-col sm:flex-row items-center justify-around gap-6 py-2">
                   {/* SVG Donut Visual */}
