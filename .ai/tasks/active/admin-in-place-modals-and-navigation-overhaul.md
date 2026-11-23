@@ -102,6 +102,19 @@ This created undesired, disruptive navigation away from the staff member's worki
   - Set Light Theme as default on initial load; persistent `localStorage` (`tavistra_admin_theme`) synchronization and `data-theme` HTML attribute binding.
   - Bespoke Astrolabe & Solar Chronometer Theme Switcher (`ThemeSwitcher.tsx`): Custom architectural draftsmanship glyphs, kinetic coin flip/spin with `cubic-bezier(0.34, 1.56, 0.64, 1)` spring physics, and `Alt+T` keyboard shortcut.
   - Decision 0007 Strictly Enforced: 0 modifications to `apps/storefront/`.
+- [x] **6-Workspace Architectural Consolidation & Centralization (Approved Plan):**
+  - **Workspaces Streamlined (12 Tabs → 6 Unified Workspaces):**
+    1. `COMMAND_CENTER` (Command Center): Action hub with urgent bottlenecks queue & multi-metric executive summary.
+    2. `CONSIGNMENTS` (Consignments & Production): Consolidated order lifecycle, 25% advance / 100% pre-dispatch payment verification, 7-day grace queue, and centralized cancel/refund modal.
+    3. `CATALOGUE_INVENTORY` (Catalogue & Inventory): Architectural works, editions, read-only markdown specs, real-time stock ledger, and location bay management.
+    4. `FULFILLMENT` (Fulfillment & Logistics): Fragile crating verification, generic carrier assignment, tracking, and delivery PIN zones matrix.
+    5. `CLIENT_CONCIERGE` (Client Concierge & Trade Desk): Patrons 360, guest buyer directory, support tickets, and 30-day locked quote proposals.
+    6. `STUDIO_GOVERNANCE` (Studio Governance): Statutory entity profile, maintenance modes, hiatus controls, and immutable audit registry.
+  - **High-Contrast Workspace Sub-Navigation Header:** Persistent segmented sub-tab header at the top of active workspaces with live entity counters and status pills.
+  - **Cancel & 100% Refund Button Bug Fixed:** Wrapped raw JavaScript condition in `{ ... }` curly braces inside `selectedOrder` modal action tray, restoring full click-to-cancel interactivity.
+  - **Read-Only Markdown Sourced Specs:** Eliminated inline editing for price and description in Catalogue Review Modal; displayed as authoritative read-only architectural specs with markdown source indicators.
+  - **Guest Buyer Registry Integration (`/api/admin/customers`):** Extended customer endpoint to query and group guest orders (`userId: null`) by checkout email, surfacing guest buyers, their delivery addresses, order history, and lifetime spend in the Customer Directory.
+  - **Stale Mock Data Purge (`data.ts`):** Cleaned static mock arrays to initial empty fallbacks, ensuring PostgreSQL backend remains the single source of truth and eliminating contradictory counts on boot.
 
 ---
 

@@ -1,18 +1,22 @@
 export type StaffRole = "SUPER_ADMIN" | "COMMERCE_ADMIN" | "PRODUCTION_STAFF" | "SUPPORT_STAFF";
 
+/**
+ * 6-Workspace Architecture (Centralized)
+ *
+ * COMMAND_CENTER      — Action hub & executive charts
+ * CONSIGNMENTS        — Full order lifecycle, production, cancellations, refunds & CNs
+ * CATALOGUE_INVENTORY — Editions, specs (read-only markdown fields), stock ledger & bays
+ * FULFILLMENT         — Crating, carriers, AWBs, pincodes & delivery zones
+ * CLIENT_CONCIERGE    — Patrons 360 (registered + guest), tickets, RFQs, proposals & communications
+ * STUDIO_GOVERNANCE   — Entity profile, team RBAC, platform health & audit trail
+ */
 export type AdminTabId =
-  | "OVERVIEW"
-  | "ORDERS"
-  | "PRODUCTION"
-  | "DISPATCH"
-  | "INVENTORY"
-  | "TICKETS"
-  | "CUSTOMERS"
-  | "PROPOSALS"
-  | "CATALOGUE"
-  | "PINCODES"
-  | "SETTINGS"
-  | "AUDIT";
+  | "COMMAND_CENTER"
+  | "CONSIGNMENTS"
+  | "CATALOGUE_INVENTORY"
+  | "FULFILLMENT"
+  | "CLIENT_CONCIERGE"
+  | "STUDIO_GOVERNANCE";
 
 export type AdminAction =
   | "WORKSHOP_RELEASE"
@@ -29,50 +33,34 @@ export type AdminAction =
   | "AUDIT_VIEW";
 
 /**
- * Tab accessibility map per staff role.
+ * Workspace accessibility map per staff role.
  */
 export const ROLE_TAB_PERMISSIONS: Record<StaffRole, AdminTabId[]> = {
   SUPER_ADMIN: [
-    "OVERVIEW",
-    "ORDERS",
-    "PRODUCTION",
-    "DISPATCH",
-    "INVENTORY",
-    "TICKETS",
-    "CUSTOMERS",
-    "PROPOSALS",
-    "CATALOGUE",
-    "PINCODES",
-    "SETTINGS",
-    "AUDIT",
+    "COMMAND_CENTER",
+    "CONSIGNMENTS",
+    "CATALOGUE_INVENTORY",
+    "FULFILLMENT",
+    "CLIENT_CONCIERGE",
+    "STUDIO_GOVERNANCE",
   ],
   COMMERCE_ADMIN: [
-    "OVERVIEW",
-    "ORDERS",
-    "DISPATCH",
-    "INVENTORY",
-    "PROPOSALS",
-    "CATALOGUE",
-    "PINCODES",
-    "CUSTOMERS",
-    "AUDIT",
+    "COMMAND_CENTER",
+    "CONSIGNMENTS",
+    "CATALOGUE_INVENTORY",
+    "FULFILLMENT",
+    "CLIENT_CONCIERGE",
   ],
   PRODUCTION_STAFF: [
-    "OVERVIEW",
-    "ORDERS",
-    "PRODUCTION",
-    "DISPATCH",
-    "INVENTORY",
-    "CATALOGUE",
-    "AUDIT",
+    "COMMAND_CENTER",
+    "CONSIGNMENTS",
+    "CATALOGUE_INVENTORY",
+    "FULFILLMENT",
   ],
   SUPPORT_STAFF: [
-    "OVERVIEW",
-    "ORDERS",
-    "DISPATCH",
-    "TICKETS",
-    "CUSTOMERS",
-    "PROPOSALS",
+    "COMMAND_CENTER",
+    "CONSIGNMENTS",
+    "CLIENT_CONCIERGE",
   ],
 };
 
@@ -124,4 +112,3 @@ export function isTabPermitted(role: StaffRole, tabId: AdminTabId): boolean {
 export function isActionPermitted(role: StaffRole, action: AdminAction): boolean {
   return ROLE_ACTION_PERMISSIONS[role]?.includes(action) ?? false;
 }
-

@@ -124,7 +124,30 @@ export function formatPrice(rupees: number | string | null | undefined): string 
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<AdminTabId>("OVERVIEW");
+  const [activeTab, setActiveTab] = useState<AdminTabId>("COMMAND_CENTER");
+
+  // Sub-workspace segmented navigation state
+  const [consignmentsSubTab, setConsignmentsSubTab] = useState<"ORDERS" | "PRODUCTION">("ORDERS");
+  const [catalogueSubTab, setCatalogueSubTab] = useState<"CATALOGUE" | "INVENTORY">("CATALOGUE");
+  const [fulfillmentSubTab, setFulfillmentSubTab] = useState<"DISPATCH" | "PINCODES">("DISPATCH");
+  const [conciergeSubTab, setConciergeSubTab] = useState<"CUSTOMERS" | "TICKETS" | "PROPOSALS">("CUSTOMERS");
+  const [governanceSubTab, setGovernanceSubTab] = useState<"SETTINGS" | "AUDIT">("SETTINGS");
+
+  // Helper for cross-workbench deep-linking
+  const navigateTo = (tab: AdminTabId, sub?: string) => {
+    setActiveTab(tab);
+    if (tab === "CONSIGNMENTS" && (sub === "ORDERS" || sub === "PRODUCTION")) {
+      setConsignmentsSubTab(sub);
+    } else if (tab === "CATALOGUE_INVENTORY" && (sub === "CATALOGUE" || sub === "INVENTORY")) {
+      setCatalogueSubTab(sub);
+    } else if (tab === "FULFILLMENT" && (sub === "DISPATCH" || sub === "PINCODES")) {
+      setFulfillmentSubTab(sub);
+    } else if (tab === "CLIENT_CONCIERGE" && (sub === "CUSTOMERS" || sub === "TICKETS" || sub === "PROPOSALS")) {
+      setConciergeSubTab(sub);
+    } else if (tab === "STUDIO_GOVERNANCE" && (sub === "SETTINGS" || sub === "AUDIT")) {
+      setGovernanceSubTab(sub);
+    }
+  };
 
   // State
   const [backendStatus, setBackendStatus] = useState<"connecting" | "connected" | "error">("connecting");
@@ -695,16 +718,16 @@ export default function App() {
     };
   }, [orders, tickets, inquiries, customers, pincodes]);
 
-  // Authority Flags for Overview & Telemetry
+  // Authority Flags for Overview & Telemetry (6 Workspaces)
   const canViewFinancials =
-    isTabPermitted(currentStaff.role, "ORDERS") &&
+    isTabPermitted(currentStaff.role, "CONSIGNMENTS") &&
     (currentStaff.role === "SUPER_ADMIN" || currentStaff.role === "COMMERCE_ADMIN");
-  const canViewWorkshop = isTabPermitted(currentStaff.role, "PRODUCTION");
-  const canViewTickets = isTabPermitted(currentStaff.role, "TICKETS");
-  const canViewProposals = isTabPermitted(currentStaff.role, "PROPOSALS");
-  const canViewDispatch = isTabPermitted(currentStaff.role, "DISPATCH");
-  const canViewInventory = isTabPermitted(currentStaff.role, "INVENTORY");
-  const canViewAudit = isTabPermitted(currentStaff.role, "AUDIT");
+  const canViewWorkshop = isTabPermitted(currentStaff.role, "CONSIGNMENTS");
+  const canViewTickets = isTabPermitted(currentStaff.role, "CLIENT_CONCIERGE");
+  const canViewProposals = isTabPermitted(currentStaff.role, "CLIENT_CONCIERGE");
+  const canViewDispatch = isTabPermitted(currentStaff.role, "FULFILLMENT");
+  const canViewInventory = isTabPermitted(currentStaff.role, "CATALOGUE_INVENTORY");
+  const canViewAudit = isTabPermitted(currentStaff.role, "STUDIO_GOVERNANCE");
   const canCreateQuote = isActionPermitted(currentStaff.role, "PROPOSAL_CREATE_REVISE");
 
   // Commercial & Sales Financial Segregation Telemetry
@@ -851,7 +874,7 @@ export default function App() {
             badgeColor: "amber",
             timestamp: o.placedAt,
             actionLabel: "Inspect Grace Queue →",
-            onAction: () => setActiveTab("PRODUCTION"),
+            onAction: () => navigateTo("CONSIGNMENTS", "PRODUCTION"),
           });
         });
     }
@@ -935,7 +958,7 @@ export default function App() {
             actionLabel: "Open Ticket Thread →",
             onAction: () => {
               setSelectedTicket(t);
-              setActiveTab("TICKETS");
+              navigateTo("CLIENT_CONCIERGE", "TICKETS");
             },
           });
         });
@@ -958,7 +981,7 @@ export default function App() {
             badgeColor: "bronze",
             timestamp: i.submittedAt,
             actionLabel: "Formulate Quote →",
-            onAction: () => setActiveTab("PROPOSALS"),
+            onAction: () => navigateTo("CLIENT_CONCIERGE", "PROPOSALS"),
           });
         });
 
@@ -975,7 +998,7 @@ export default function App() {
             badgeColor: "bronze",
             timestamp: p.expiresAt,
             actionLabel: "Review & Issue →",
-            onAction: () => setActiveTab("PROPOSALS"),
+            onAction: () => navigateTo("CLIENT_CONCIERGE", "PROPOSALS"),
           });
         });
     }
@@ -1001,7 +1024,7 @@ export default function App() {
             badgeColor: "emerald",
             timestamp: o.placedAt,
             actionLabel: "Assign Carrier & AWB →",
-            onAction: () => setActiveTab("DISPATCH"),
+            onAction: () => navigateTo("FULFILLMENT", "DISPATCH"),
           });
         });
     }
@@ -4245,7 +4268,7 @@ export default function App() {
       if (allowed && allowed.length > 0) {
         setActiveTab(allowed[0] as typeof activeTab);
       } else {
-        setActiveTab("OVERVIEW");
+        setActiveTab("COMMAND_CENTER");
       }
     }
   };
@@ -4264,41 +4287,23 @@ export default function App() {
 
   const MENU_GROUPS: MenuCategory[] = [
     {
-      id: "commercial",
-      title: "Commercial & Sales",
-      icon: "💼",
+      id: "operations_hub",
+      title: "Studio Operations",
+      icon: "🏛️",
       items: [
-        { id: "OVERVIEW", label: "Studio Overview" },
-        { id: "ORDERS", label: "Orders & Production", badge: orders.length },
-        { id: "PROPOSALS", label: "Inquiries & Quotes", badge: inquiries.length + proposals.length },
-        { id: "CUSTOMERS", label: "Client Directory", badge: customers.length },
+        { id: "COMMAND_CENTER", label: "Command Center", badge: allUrgentCases.length || undefined, badgeColor: "rose" },
+        { id: "CONSIGNMENTS", label: "Consignments & Production", badge: orders.length || undefined },
+        { id: "CATALOGUE_INVENTORY", label: "Catalogue & Inventory", badge: inventory.filter((i) => i.availableStock <= i.lowStockThreshold).length || undefined, badgeColor: "amber" },
+        { id: "FULFILLMENT", label: "Fulfillment & Logistics" },
       ],
     },
     {
-      id: "workshop",
-      title: "Workshop & Fulfilment",
-      icon: "🔨",
-      items: [
-        { id: "PRODUCTION", label: "Workshop Queue (Grace)", badge: stats.mtoGraceCount, badgeColor: "amber" },
-        { id: "DISPATCH", label: "Logistics & AWB" },
-        {
-          id: "INVENTORY",
-          label: "Inventory & Stock Ledger",
-          badge: inventory.filter((i) => i.availableStock <= i.lowStockThreshold).length || undefined,
-          badgeColor: "amber",
-        },
-        { id: "CATALOGUE", label: "Catalogue & Variants", badge: catalogue.length },
-        { id: "PINCODES", label: "Delivery PIN Zones", badge: stats.serviceablePinsCount },
-      ],
-    },
-    {
-      id: "operations",
-      title: "Operations & Governance",
+      id: "client_governance",
+      title: "Concierge & Governance",
       icon: "⚙️",
       items: [
-        { id: "TICKETS", label: "Support Tickets", badge: stats.openTicketsCount, badgeColor: "rose" },
-        { id: "SETTINGS", label: "Storewide Settings" },
-        { id: "AUDIT", label: "Audit Log", badge: auditLogs.length },
+        { id: "CLIENT_CONCIERGE", label: "Client Concierge & Trade", badge: (stats.openTicketsCount + inquiries.length) || undefined, badgeColor: "amber" },
+        { id: "STUDIO_GOVERNANCE", label: "Studio Governance" },
       ],
     },
   ];
@@ -4555,7 +4560,7 @@ export default function App() {
               <button
                 onClick={() => {
                   const allowed = ROLE_TAB_PERMISSIONS[currentStaff.role];
-                  setActiveTab((allowed && (allowed[0] as typeof activeTab)) || "OVERVIEW");
+                  setActiveTab((allowed && (allowed[0] as typeof activeTab)) || "COMMAND_CENTER");
                 }}
                 className="rounded-full bg-[#c59b6d] px-5 py-2 text-xs font-semibold text-black hover:bg-[#d6ad80] transition-colors"
               >
@@ -4564,8 +4569,196 @@ export default function App() {
             </div>
           ) : (
             <>
-        {/* TAB 1: OVERVIEW */}
-        {activeTab === "OVERVIEW" && (() => {
+        {/* WORKSPACE SUB-NAVIGATION HEADER */}
+        {activeTab !== "COMMAND_CENTER" && (
+          <div className="mb-6 pb-3 border-b border-[#CBD5E1] dark:border-[#38332c] flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              {activeTab === "CONSIGNMENTS" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setConsignmentsSubTab("ORDERS")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      consignmentsSubTab === "ORDERS"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>📦 Consignments Master</span>
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                      {orders.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConsignmentsSubTab("PRODUCTION")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      consignmentsSubTab === "PRODUCTION"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>🔨 Workshop Queue &amp; 7-Day Grace</span>
+                    {stats.mtoGraceCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-500 text-white font-mono font-bold">
+                        {stats.mtoGraceCount}
+                      </span>
+                    )}
+                  </button>
+                </>
+              )}
+
+              {activeTab === "CATALOGUE_INVENTORY" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setCatalogueSubTab("CATALOGUE")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      catalogueSubTab === "CATALOGUE"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>🏛️ Architectural Catalogue &amp; Editions</span>
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                      {catalogue.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCatalogueSubTab("INVENTORY")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      catalogueSubTab === "INVENTORY"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>📐 Physical Stock Ledger &amp; Bays</span>
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                      {inventory.length}
+                    </span>
+                  </button>
+                </>
+              )}
+
+              {activeTab === "FULFILLMENT" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setFulfillmentSubTab("DISPATCH")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      fulfillmentSubTab === "DISPATCH"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>🚚 Fragile Crating &amp; Carrier AWB</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFulfillmentSubTab("PINCODES")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      fulfillmentSubTab === "PINCODES"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>📍 PIN Delivery Zones &amp; Serviceability</span>
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                      {stats.serviceablePinsCount}
+                    </span>
+                  </button>
+                </>
+              )}
+
+              {activeTab === "CLIENT_CONCIERGE" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setConciergeSubTab("CUSTOMERS")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      conciergeSubTab === "CUSTOMERS"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>👥 Patrons 360 &amp; Guest Registry</span>
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                      {customers.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConciergeSubTab("TICKETS")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      conciergeSubTab === "TICKETS"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>💬 Support &amp; Care Tickets</span>
+                    {stats.openTicketsCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-rose-500 text-white font-mono font-bold">
+                        {stats.openTicketsCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConciergeSubTab("PROPOSALS")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      conciergeSubTab === "PROPOSALS"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>📜 Bespoke RFQs &amp; 30-Day Quotes</span>
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                      {inquiries.length + proposals.length}
+                    </span>
+                  </button>
+                </>
+              )}
+
+              {activeTab === "STUDIO_GOVERNANCE" && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setGovernanceSubTab("SETTINGS")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      governanceSubTab === "SETTINGS"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>🏛️ Studio Entity &amp; Infrastructure</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGovernanceSubTab("AUDIT")}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 ${
+                      governanceSubTab === "AUDIT"
+                        ? "bg-[#9E7238] text-white shadow-2xs font-bold"
+                        : "bg-white dark:bg-[#24211d] text-[#475569] dark:text-[#a8a093] hover:text-[#0F172A] dark:hover:text-white border border-[#CBD5E1] dark:border-[#38332c]"
+                    }`}
+                  >
+                    <span>📜 Immutable Audit Registry</span>
+                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-black/10 dark:bg-white/10 font-mono font-bold">
+                      {auditLogs.length}
+                    </span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            <span className="text-[11px] text-[#64748B] dark:text-[#787165] font-mono hidden sm:inline">
+              Workspace · {activeTab}
+            </span>
+          </div>
+        )}
+
+        {/* WORKSPACE 1: COMMAND CENTER */}
+        {activeTab === "COMMAND_CENTER" && (() => {
           // Compute domain tabs available to current role
           const domainTabs = [
             { id: "ALL" as const, label: "All Domains", icon: "🌐", count: undefined, visible: true },
@@ -4699,7 +4892,7 @@ export default function App() {
                   </div>
                 ) : canViewWorkshop ? (
                   <div
-                    onClick={() => setActiveTab("PRODUCTION")}
+                    onClick={() => navigateTo("CONSIGNMENTS", "PRODUCTION")}
                     className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] hover:border-[#464037] hover:bg-[#282520] transition-all cursor-pointer group space-y-2 select-none shadow-sm"
                   >
                     <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#a8a093]">
@@ -4715,7 +4908,7 @@ export default function App() {
                   </div>
                 ) : (
                   <div
-                    onClick={() => setActiveTab("TICKETS")}
+                    onClick={() => navigateTo("CLIENT_CONCIERGE", "TICKETS")}
                     className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] hover:border-[#464037] hover:bg-[#282520] transition-all cursor-pointer group space-y-2 select-none shadow-sm"
                   >
                     <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#a8a093]">
@@ -4733,7 +4926,7 @@ export default function App() {
 
                 {/* Card 2: Active Pipeline (Excluding Cancelled) */}
                 <div
-                  onClick={() => setActiveTab("ORDERS")}
+                  onClick={() => navigateTo("CONSIGNMENTS", "ORDERS")}
                   className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] hover:border-[#464037] hover:bg-[#282520] transition-all cursor-pointer group space-y-2 select-none shadow-sm"
                 >
                   <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#a8a093]">
@@ -4751,7 +4944,7 @@ export default function App() {
                 {/* Card 3: Role Authority */}
                 {canViewWorkshop ? (
                   <div
-                    onClick={() => setActiveTab("PRODUCTION")}
+                    onClick={() => navigateTo("CONSIGNMENTS", "PRODUCTION")}
                     className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] hover:border-[#464037] hover:bg-[#282520] transition-all cursor-pointer group space-y-2 select-none shadow-sm"
                   >
                     <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#a8a093]">
@@ -4767,7 +4960,7 @@ export default function App() {
                   </div>
                 ) : canViewProposals ? (
                   <div
-                    onClick={() => setActiveTab("PROPOSALS")}
+                    onClick={() => navigateTo("CLIENT_CONCIERGE", "PROPOSALS")}
                     className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] hover:border-[#464037] hover:bg-[#282520] transition-all cursor-pointer group space-y-2 select-none shadow-sm"
                   >
                     <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#a8a093]">
@@ -4783,7 +4976,7 @@ export default function App() {
                   </div>
                 ) : (
                   <div
-                    onClick={() => setActiveTab("TICKETS")}
+                    onClick={() => navigateTo("CLIENT_CONCIERGE", "TICKETS")}
                     className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] hover:border-[#464037] hover:bg-[#282520] transition-all cursor-pointer group space-y-2 select-none shadow-sm"
                   >
                     <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#a8a093]">
@@ -4978,7 +5171,7 @@ export default function App() {
                       {canViewProposals && (
                         <button
                           type="button"
-                          onClick={() => setActiveTab("PROPOSALS")}
+                          onClick={() => navigateTo("CLIENT_CONCIERGE", "PROPOSALS")}
                           className="text-xs font-semibold text-[#a8a093] hover:text-[#c59b6d] transition-colors"
                         >
                           Inquiries & Quotes ({inquiries.length + proposals.length}) →
@@ -4986,7 +5179,7 @@ export default function App() {
                       )}
                       <button
                         type="button"
-                        onClick={() => setActiveTab("ORDERS")}
+                        onClick={() => navigateTo("CONSIGNMENTS", "ORDERS")}
                         className="text-xs font-semibold text-[#c59b6d] hover:underline"
                       >
                         View All Orders ({orders.length}) →
@@ -5401,7 +5594,7 @@ export default function App() {
                       {canViewProposals && (
                         <button
                           type="button"
-                          onClick={() => setActiveTab("PROPOSALS")}
+                          onClick={() => navigateTo("CLIENT_CONCIERGE", "PROPOSALS")}
                           className="w-full mt-3 py-2 px-3 rounded-xl bg-[#2a2722] hover:bg-[#35312b] text-[#c59b6d] border border-[#464037] text-xs font-semibold transition-colors text-center"
                         >
                           Open Inquiries & Quotes Console →
@@ -5425,7 +5618,7 @@ export default function App() {
                       {canViewDispatch && (
                         <button
                           type="button"
-                          onClick={() => setActiveTab("DISPATCH")}
+                          onClick={() => navigateTo("FULFILLMENT", "DISPATCH")}
                           className="text-xs font-semibold text-[#a8a093] hover:text-[#c59b6d] transition-colors"
                         >
                           Logistics & AWB →
@@ -5433,7 +5626,7 @@ export default function App() {
                       )}
                       <button
                         type="button"
-                        onClick={() => setActiveTab("PRODUCTION")}
+                        onClick={() => navigateTo("CONSIGNMENTS", "PRODUCTION")}
                         className="text-xs font-semibold text-[#c59b6d] hover:underline"
                       >
                         Workshop Grace Queue ({stats.mtoGraceCount}) →
@@ -5522,7 +5715,7 @@ export default function App() {
 
                       <button
                         type="button"
-                        onClick={() => setActiveTab("PRODUCTION")}
+                        onClick={() => navigateTo("CONSIGNMENTS", "PRODUCTION")}
                         className="w-full py-2 px-3 rounded-xl bg-[#2a2722] hover:bg-[#35312b] text-[#c59b6d] border border-[#464037] text-xs font-semibold transition-colors text-center"
                       >
                         Manage Workshop Queue & Release Releases →
@@ -5586,7 +5779,7 @@ export default function App() {
                       {canViewDispatch && (
                         <button
                           type="button"
-                          onClick={() => setActiveTab("DISPATCH")}
+                          onClick={() => navigateTo("FULFILLMENT", "DISPATCH")}
                           className="w-full mt-3 py-2 px-3 rounded-xl bg-[#2a2722] hover:bg-[#35312b] text-[#c59b6d] border border-[#464037] text-xs font-semibold transition-colors text-center"
                         >
                           Open Fulfilment & AWB Console →
@@ -5608,7 +5801,7 @@ export default function App() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setActiveTab("TICKETS")}
+                      onClick={() => navigateTo("CLIENT_CONCIERGE", "TICKETS")}
                       className="text-xs font-semibold text-[#c59b6d] hover:underline"
                     >
                       Open Support Desk ({stats.openTicketsCount}) →
@@ -5633,7 +5826,7 @@ export default function App() {
                               key={ticket.id}
                               onClick={() => {
                                 setSelectedTicket(ticket);
-                                setActiveTab("TICKETS");
+                                navigateTo("CLIENT_CONCIERGE", "TICKETS");
                               }}
                               className="p-3.5 rounded-xl bg-[#1e1c19] border border-[#38332c] hover:bg-[#282520] transition-colors cursor-pointer flex items-center justify-between gap-3 text-xs"
                             >
@@ -5665,7 +5858,7 @@ export default function App() {
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedTicket(ticket);
-                                  setActiveTab("TICKETS");
+                                  navigateTo("CLIENT_CONCIERGE", "TICKETS");
                                 }}
                                 className="shrink-0 px-2.5 py-1 rounded bg-[#2a2722] hover:bg-[#35312b] text-[#c59b6d] border border-[#464037] text-[11px] font-semibold transition-colors"
                               >
@@ -5690,7 +5883,7 @@ export default function App() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setActiveTab("AUDIT")}
+                      onClick={() => navigateTo("STUDIO_GOVERNANCE", "AUDIT")}
                       className="text-xs font-semibold text-[#c59b6d] hover:underline"
                     >
                       Open Full Audit Tab ({auditLogs.length}) →
@@ -5767,7 +5960,7 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() => setActiveTab("AUDIT")}
+                      onClick={() => navigateTo("STUDIO_GOVERNANCE", "AUDIT")}
                       className="w-full mt-2 py-2 px-3 rounded-xl bg-[#2a2722] hover:bg-[#35312b] text-[#c59b6d] border border-[#464037] text-xs font-semibold transition-colors text-center"
                     >
                       Open Full Audit Log ({auditLogs.length}) →
@@ -5780,7 +5973,7 @@ export default function App() {
         })()}
 
         {/* TAB 2: ORDERS & PRODUCTION MANAGEMENT CONSOLE */}
-        {activeTab === "ORDERS" && (
+        {activeTab === "CONSIGNMENTS" && consignmentsSubTab === "ORDERS" && (
           <div className="space-y-6">
             {/* Action Feedback Banner */}
             {actionFeedback && (
@@ -6148,7 +6341,7 @@ export default function App() {
                   <span className="text-[#a8a093]">Enabled PIN Zones: {stats.serviceablePinsCount}</span>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("PRODUCTION")}
+                    onClick={() => navigateTo("CONSIGNMENTS", "PRODUCTION")}
                     className="text-[#c59b6d] hover:underline font-semibold"
                   >
                     Open Workshop Grace Queue →
@@ -6487,7 +6680,7 @@ export default function App() {
         )}
 
         {/* TAB 3: PRODUCTION & 7-DAY GRACE */}
-        {activeTab === "PRODUCTION" && (
+        {activeTab === "CONSIGNMENTS" && consignmentsSubTab === "PRODUCTION" && (
           <div className="space-y-6">
             {actionFeedback && (
               <div
@@ -7155,7 +7348,7 @@ export default function App() {
         )}
 
         {/* TAB 4: DISPATCH & AWB */}
-        {activeTab === "DISPATCH" && (
+        {activeTab === "FULFILLMENT" && fulfillmentSubTab === "DISPATCH" && (
           <div className="space-y-6">
             {/* Action Feedback Banner */}
             {actionFeedback && (
@@ -7892,7 +8085,7 @@ export default function App() {
 
         {/* TAB 5: SUPPORT TICKETS & CLIENT CONCIERGE DESK */}
         {/* TAB: INVENTORY & STOCK LEDGER */}
-        {activeTab === "INVENTORY" && canViewInventory && (
+        {activeTab === "CATALOGUE_INVENTORY" && catalogueSubTab === "INVENTORY" && canViewInventory && (
           <div className="space-y-6">
             {actionFeedback && (
               <div
@@ -8406,7 +8599,7 @@ export default function App() {
           </div>
         )}
 
-        {activeTab === "TICKETS" && (
+        {activeTab === "CLIENT_CONCIERGE" && conciergeSubTab === "TICKETS" && (
           <div className="space-y-6">
             {/* Header & New Ticket Action */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#38332c] pb-4 gap-4">
@@ -8991,7 +9184,7 @@ export default function App() {
         )}
 
         {/* TAB 6: CUSTOMERS & PROFILES */}
-        {activeTab === "CUSTOMERS" && (
+        {activeTab === "CLIENT_CONCIERGE" && conciergeSubTab === "CUSTOMERS" && (
           <div className="space-y-6">
             {/* Header with Title & Aggregate Summary */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#38332c] pb-3">
@@ -9439,7 +9632,7 @@ export default function App() {
                                     <button
                                       onClick={() => {
                                         setOrderSearch(c.email);
-                                        setActiveTab("ORDERS");
+                                        navigateTo("CONSIGNMENTS", "ORDERS");
                                       }}
                                       className="px-2.5 py-1.5 rounded-lg bg-[#181715] border border-[#38332c] text-[11px] font-semibold text-[#10b981] hover:bg-[#25221d] transition-colors"
                                       title="Filter Orders for this client"
@@ -9462,7 +9655,7 @@ export default function App() {
         )}
 
         {/* TAB: INQUIRIES & PROPOSALS (TAV-07) */}
-        {activeTab === "PROPOSALS" && (
+        {activeTab === "CLIENT_CONCIERGE" && conciergeSubTab === "PROPOSALS" && (
           <div className="space-y-6">
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#38332c] pb-4">
@@ -10008,7 +10201,7 @@ export default function App() {
                                           );
                                           if (found) {
                                             setSelectedOrder(found);
-                                            setActiveTab("ORDERS");
+                                            navigateTo("CONSIGNMENTS", "ORDERS");
                                           }
                                         }}
                                         className="text-[10px] font-mono font-semibold text-[#10b981] hover:underline"
@@ -10136,7 +10329,7 @@ export default function App() {
                                         );
                                         if (found) {
                                           setSelectedOrder(found);
-                                          setActiveTab("ORDERS");
+                                          navigateTo("CONSIGNMENTS", "ORDERS");
                                         }
                                       }}
                                       className="inline-block px-1.5 py-0.5 rounded text-[9px] font-mono text-emerald-300 bg-emerald-950/80 border border-emerald-800 hover:underline"
@@ -10226,7 +10419,7 @@ export default function App() {
         )}
 
         {/* TAB 7: CATALOGUE & PRODUCT REVIEW */}
-        {activeTab === "CATALOGUE" && (
+        {activeTab === "CATALOGUE_INVENTORY" && catalogueSubTab === "CATALOGUE" && (
           <div className="space-y-6">
             {/* Header with Title and Global Actions */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#E2E8F0] dark:border-[#38332c] pb-4 gap-4">
@@ -11038,7 +11231,7 @@ export default function App() {
             </div>
           </div>
         )}        {/* TAB 8: DELIVERY PIN CODES & SLABS */}
-        {activeTab === "PINCODES" && (
+        {activeTab === "FULFILLMENT" && fulfillmentSubTab === "PINCODES" && (
           <LogisticsTab
             staffName={currentStaff.name}
             staffRole={currentStaff.role}
@@ -11048,7 +11241,7 @@ export default function App() {
         )}
 
         {/* TAB 9: SYSTEM & SETTINGS */}
-        {activeTab === "SETTINGS" && (
+        {activeTab === "STUDIO_GOVERNANCE" && governanceSubTab === "SETTINGS" && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#38332c] pb-3 gap-3">
               <div>
@@ -11532,7 +11725,7 @@ export default function App() {
         )}
 
         {/* TAB 10: IMMUTABLE AUDIT LOG */}
-        {activeTab === "AUDIT" && (
+        {activeTab === "STUDIO_GOVERNANCE" && governanceSubTab === "AUDIT" && (
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-[#38332c] pb-3 gap-3">
               <div>
@@ -11989,7 +12182,7 @@ export default function App() {
 
             <div className="flex items-center justify-between border-t border-[#38332c] pt-4 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
-                selectedOrder.status !== "CANCELLED" &&
+                {selectedOrder.status !== "CANCELLED" &&
                 selectedOrder.status !== "REFUNDED" &&
                 selectedOrder.status !== "DISPATCHED" &&
                 selectedOrder.status !== "DELIVERED" &&
@@ -12010,7 +12203,7 @@ export default function App() {
                   >
                     Cancel Order &amp; 100% Refund ✕
                   </button>
-                )
+                )}
               </div>
               <button
                 onClick={() => setSelectedOrder(null)}
@@ -12512,13 +12705,9 @@ export default function App() {
                                   ? `From ${formatPrice(reviewedProduct.minPriceRupees)}`
                                   : formatPrice(reviewedProduct.priceRupees)}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => setEditingPriceRupees(reviewedProduct.priceRupees)}
-                                className="text-[10px] text-[#825821] dark:text-[#c59b6d] hover:underline cursor-pointer"
-                              >
-                                ✎ Edit
-                              </button>
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#25221d] text-slate-500 dark:text-[#a8a093] font-mono border border-slate-200 dark:border-[#38332c]">
+                                Markdown Synced
+                              </span>
                             </div>
                           )}
                         </div>
@@ -12565,15 +12754,9 @@ export default function App() {
                         </span>
                       )}
                     </div>
-                    {editingDescription === null && !selectedVariant ? (
-                      <button
-                        type="button"
-                        onClick={() => setEditingDescription(reviewedProduct.fullDescription)}
-                        className="text-[10px] text-[#825821] dark:text-[#c59b6d] hover:underline font-semibold cursor-pointer"
-                      >
-                        ✎ Edit Copy
-                      </button>
-                    ) : null}
+                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#25221d] text-slate-500 dark:text-[#a8a093] font-mono border border-slate-200 dark:border-[#38332c]">
+                      Architectural Spec (Markdown Source)
+                    </span>
                   </div>
                   {editingDescription !== null ? (
                     <textarea
@@ -12855,7 +13038,7 @@ export default function App() {
                       onClick={() => {
                         setOrderSearch(selectedCustomer.email);
                         setSelectedCustomer(null);
-                        setActiveTab("ORDERS");
+                        navigateTo("CONSIGNMENTS", "ORDERS");
                       }}
                       className="text-[11px] text-[#c59b6d] hover:underline"
                     >
@@ -13267,7 +13450,7 @@ export default function App() {
                       onClick={() => {
                         setOrderSearch(selectedCustomer.email);
                         setSelectedCustomer(null);
-                        setActiveTab("ORDERS");
+                        navigateTo("CONSIGNMENTS", "ORDERS");
                       }}
                       className="px-3.5 py-2 rounded-xl bg-[#181715] border border-[#38332c] text-xs font-semibold text-[#10b981] hover:bg-[#25221d]"
                     >
@@ -13710,7 +13893,7 @@ export default function App() {
                           const found = orders.find((o) => o.orderNumber === selectedInquiry.orderNumber);
                           if (found) {
                             setSelectedOrder(found);
-                            setActiveTab("ORDERS");
+                            navigateTo("CONSIGNMENTS", "ORDERS");
                             setSelectedInquiry(null);
                           }
                         }}
