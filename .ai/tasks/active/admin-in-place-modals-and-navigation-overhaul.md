@@ -24,7 +24,12 @@ This created undesired, disruptive navigation away from the staff member's worki
 - [x] **Client Dossier → Order Inspection:** When viewing a customer dossier and clicking "Inspect ↗" on an order, open the Order Details modal directly in-place with elevated stacking (`z-[60]`) over the dossier (`z-50`). Closing the order modal leaves staff in the dossier.
 - [x] **Client Dossier → Proposal Inspection:** When clicking "Inspect ↗" on an associated quote, open the 30-Day Locked Proposal Dossier directly in-place with elevated stacking (`z-[60]`) over the dossier. Closing the proposal leaves staff in the dossier.
 - [x] **Support Tickets → Linked Consignment Inspection:** Inspect associated consignment directly in-place (`setSelectedOrder(order)` at `z-[60]`) without switching tabs (`setActiveTab("ORDERS")` removed). Closing leaves staff in the active ticket thread.
-- [x] **Order Inspector → RMA / Return & Refund Modal:** Seamless in-place modal to initiate returns and statutory GST Rule 53 credit notes without leaving the order inspector.
+- [x] **Order Inspector → Centralized Cancellation, Statutory 100% Refund & Rule 53 Credit Note Modal:**
+  - Consolidated order cancellation, statutory refunds, and Indian GST Rule 53 Credit Notes into a single centralized workflow in `Orders & Production` (`activeTab === "ORDERS"`).
+  - Directly accessible from the Orders table operations tray ("Cancel ✕" and "Rule 53 CN 📄") and inside the `selectedOrder` inspector modal.
+  - Interactive cancellation modal (`cancelOrderModal`) with reason classification (e.g., 7-day cooling grace period, client redesign, transit withdrawal), settlement channel selection (PhonePe original reversal vs direct bank NEFT), optional UTR/gateway reference, and real-time computation of statutory GST Rule 53 Credit Note number (`TAV-CN-YYYY-XXXX`).
+  - Seamlessly links to the official statutory Rule 53 Credit Note tax document on the storefront (`/orders/[id]/invoice`).
+  - Removed deprecated, disconnected RMA sub-tab and workbench from `Inventory & Stock Ledger`, keeping Inventory strictly focused on warehouse balances, binning, and threshold management.
 - [x] **Inventory & Stock Ledger Deep Dive (Synchronized Catalogue, Draft Gates, Bins & Audit Trail):**
   - **Catalogue & Inventory Synchronization (`GET & PATCH /api/admin/inventory`):** Connected the physical inventory ledger directly to PostgreSQL `ProductVariant` and `InventoryLedger`, dynamically synchronizing all 11 product variants across all 6 catalogue works.
   - **Auto-Dismiss Feedback Banner:** Added auto-dismiss timeout to dismiss the green action feedback notification banner after exactly 10 seconds.
