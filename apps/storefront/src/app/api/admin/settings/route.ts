@@ -7,6 +7,18 @@ export async function GET() {
       orderBy: { key: "asc" },
     });
 
+    let appliedMigrationsCount: number | null = null;
+    try {
+      const migRows = await prisma.$queryRaw<Array<{ cnt: bigint | number }>>`
+        SELECT COUNT(*) AS cnt FROM "_prisma_migrations" WHERE finished_at IS NOT NULL
+      `;
+      if (migRows[0]?.cnt !== undefined) {
+        appliedMigrationsCount = Number(migRows[0].cnt);
+      }
+    } catch {
+      appliedMigrationsCount = null;
+    }
+
     const settingsMap: Record<string, string> = {};
     for (const s of settingsList) {
       settingsMap[s.key] = s.value;
@@ -20,6 +32,7 @@ export async function GET() {
       announcementBanner:
         settingsMap["ANNOUNCEMENT_BANNER"] ||
         "Studio craftsmanship running normally. All editions dispatched on schedule.",
+      appliedMigrationsCount,
     });
   } catch (error) {
     console.error("GET /api/admin/settings error:", error);

@@ -25,6 +25,7 @@ export interface AuthoritativePincodeResult {
     | "EXACT_6_DIGIT"
     | "PREFIX_ALLOW_ALL"
     | "PREFIX_BLOCKED"
+    | "PRODUCT_ZONE_RESTRICTED"
     | "NOT_IN_WHITELIST"
     | "FALLBACK";
   unserviceableReason?: string;
@@ -422,21 +423,76 @@ export async function resolvePincodeHierarchy(pincodeRaw: string): Promise<Autho
   };
 }
 
+export async function checkProductDeliveryZoneEligibility(
+  productIds: string[],
+  zoneCode: ShippingZoneCode
+): Promise<{
+  allowed: boolean;
+  restrictedProductIds: string[];
+}> {
+  if (productIds.length === 0) {
+    return { allowed: true, restrictedProductIds: [] };
+  }
+
+  const keys = productIds.map((pid) => `ZONE_GOVERNANCE_${pid}`);
+  const settings = await prisma.systemSetting.findMany({
+    where: { key: { in: keys } },
+  });
+
+  const restrictedProductIds: string[] = [];
+  for (const s of settings) {
+    const pid = s.key.replace("ZONE_GOVERNANCE_", "");
+    try {
+      const allowedZones = JSON.parse(s.value);
+      if (Array.isArray(allowedZones) && !allowedZones.includes(zoneCode)) {
+        restrictedProductIds.push(pid);
+      }
+    } catch {
+      // Malformed setting falls back to default allowed
+    }
+  }
+
+  return {
+    allowed: restrictedProductIds.length === 0,
+    restrictedProductIds,
+  };
+}
+
 /**
  * Authoritative DB-backed shipping calculation engine:
  * 1. Resolves destination PIN hierarchy and Zone.
- * 2. Checks ProductDeliveryOverride for each item's productId in that Zone.
- * 3. Falls back to DB DeliveryRateRule (Weight/Volumetric Tier x Zone) aligned to the 12-slab ladder.
- * 4. Enforces Multi-Item Highest Product Fee Rule (max of item slabs).
+ * 2. Enforces product-level Delivery Zone Governance (Zones A–E) from SystemSetting.
+ * 3. Checks ProductDeliveryOverride for each item's productId in that Zone.
+ * 4. Falls back to DB DeliveryRateRule (Weight/Volumetric Tier x Zone) aligned to the 12-slab ladder.
+ * 5. Enforces Multi-Item Highest Product Fee Rule (max of item slabs).
  */
 export async function calculateAuthoritativeShipping(
   pincodeRaw: string,
   items: ShippingCalcItemInput[]
 ): Promise<AuthoritativeShippingResult> {
-  const pincodeResult = await resolvePincodeHierarchy(pincodeRaw);
+  let pincodeResult = await resolvePincodeHierarchy(pincodeRaw);
   const zoneCode = pincodeResult.zoneCode;
 
-  const [rateRules, productOverrides] = await Promise.all([
+  // Resolve any slug-only items into DB product IDs so zone governance & overrides always bind reliably
+  const explicitIds = items.map((i) => i.productId).filter(Boolean) as string[];
+  const slugList = items.filter((i) => !i.productId && i.slug).map((i) => i.slug as string);
+  const slugProducts =
+    slugList.length > 0
+      ? await prisma.product.findMany({
+          where: { slug: { in: slugList } },
+          select: { id: true, slug: true, title: true },
+        })
+      : [];
+  const slugToProductId = new Map(slugProducts.map((p) => [p.slug, p.id]));
+  const normalizedItems = items.map((i) => ({
+    ...i,
+    productId: i.productId || (i.slug ? slugToProductId.get(i.slug) : undefined),
+  }));
+  const allProductIds = Array.from(
+    new Set([...explicitIds, ...normalizedItems.map((i) => i.productId).filter(Boolean) as string[]])
+  );
+
+  const [rateRules, productOverrides, zoneEligibility] = await Promise.all([
     prisma.deliveryRateRule.findMany({
       where: { shippingZoneCode: zoneCode },
       orderBy: { maxWeightGrams: "asc" },
@@ -445,11 +501,25 @@ export async function calculateAuthoritativeShipping(
       where: {
         shippingZoneCode: zoneCode,
         productId: {
-          in: items.map((i) => i.productId).filter(Boolean) as string[],
+          in: allProductIds,
         },
       },
     }),
+    checkProductDeliveryZoneEligibility(allProductIds, zoneCode),
   ]);
+
+  if (pincodeResult.isServiceable && !zoneEligibility.allowed) {
+    const blockedTitles = normalizedItems
+      .filter((i) => i.productId && zoneEligibility.restrictedProductIds.includes(i.productId))
+      .map((i) => i.title || "Selected architectural edition");
+    const uniqueTitles = Array.from(new Set(blockedTitles)).join(", ");
+    pincodeResult = {
+      ...pincodeResult,
+      isServiceable: false,
+      resolutionType: "PRODUCT_ZONE_RESTRICTED",
+      unserviceableReason: `${uniqueTitles || "This edition"} cannot be dispatched to ${pincodeResult.zoneName} (${zoneCode}) due to fragile/crating zone restrictions.`,
+    };
+  }
 
   let totalActualWeightGrams = 0;
   let totalVolumetricWeightGrams = 0;
@@ -459,7 +529,7 @@ export async function calculateAuthoritativeShipping(
   let highestCarrierName = "Blue Dart Surfaceline";
   let highestProductFee = 0;
 
-  for (const item of items) {
+  for (const item of normalizedItems) {
     const qty = Math.max(1, item.quantity || 1);
     const actualUnitGrams = item.weightGrams || 1000;
     // Fragile 2-inch (50mm) all-side cushioning allowance

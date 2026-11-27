@@ -1,3 +1,12 @@
+export function formatPrice(rupees: number | string | null | undefined): string {
+  const num = typeof rupees === "number" ? rupees : Number(rupees) || 0;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(num);
+}
+
 export interface AdminOrderRefund {
   amountRupees: number;
   status: string;

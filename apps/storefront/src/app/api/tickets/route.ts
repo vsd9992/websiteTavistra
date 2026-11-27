@@ -288,8 +288,12 @@ export async function POST(req: NextRequest) {
         messages: {
           create: [
             {
-              sender: "CUSTOMER",
-              authorName: name.trim(),
+              sender: isAdmin ? "STAFF" : "CUSTOMER",
+              authorName: isAdmin
+                ? typeof body.staffName === "string" && body.staffName.trim()
+                  ? body.staffName.trim()
+                  : "Tavistra Studio Concierge"
+                : name.trim(),
               text: message.trim(),
             },
           ],

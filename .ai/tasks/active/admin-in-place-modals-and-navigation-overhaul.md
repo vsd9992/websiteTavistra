@@ -118,31 +118,23 @@ This created undesired, disruptive navigation away from the staff member's worki
   - **Catalogue & Inventory Live Stock Synchronization:** Wired `handleAdjustStock` to immediately update `catalogue` state (`availableStock` and variant `stock`) alongside `inventory` state so both sub-tabs show identical live numbers in real time without requiring page reload.
   - **Tactile Clear Filter Labels across Interactive Charts:** Implemented clear filter label banners (`Filtered by: ... · Clear Filter ✕`) across Consignments, Workshop Queue, Fulfillment/Dispatch, Customer Directory, and Physical Inventory charts, allowing one-click filter resets directly inside chart cards.
 
-- [x] **Theme Palette Alignment & Tactile "Raised Layer" Visual Engine (User Samples):**
-  - **Sample 6-Hex Color Palette Integration:**
-    - Canvas: Warm Linen Cream (`#F4EFE6` / `--theme-bg-canvas`)
-    - Surface: Elevated Tactile Ivory (`#FAF8F5` / `--theme-bg-surface`)
-    - Sidebar: Deep Midnight Blue (`#071739` / `--theme-bg-sidebar`)
-    - Slate Steel Blue: `#4B6382`
-    - Soft Dust Sky Blue: `#A4B5C4`
-    - Pale Fog Gray-Blue: `#CDD5DB`
-    - Warm Camel / Muted Ochre: `#A68868`
-    - Warm Sand / Pale Cream Gold: `#E3C39D`
-  - **Tactile "Raised Layer" Dual-Shadow Engine (`apps/admin/src/index.css`):**
-    - Implemented `.raised-card` with directional specular top-left highlight and diffused bottom-right drop shadow.
-    - Implemented interactive `.raised-btn` with spring physics and convex dual-shadows.
-    - Specialized color variants for simultaneous multi-domain highlighting: `.raised-midnight`, `.raised-slate`, `.raised-warm`, `.raised-sand`, `.raised-sky`, `.raised-neutral`, `.raised-emerald`, `.raised-rose`.
-  - **Component Wiring in `apps/admin/src/App.tsx`:**
-    - Main layout: Canvas `#F4EFE6`, deep midnight sidebar `#071739`, inverted white logo, elevated ivory header `#FAF8F5`.
-    - Active workspace sub-navigation tabs styled with raised color variants (Midnight, Warm Camel, Slate Blue, Warm Sand, Sky Blue, Rose) and clean raised-neutral for inactive tabs.
-    - Command Center domain filter tabs updated with tactile raised pills and domain variants.
-    - Primary and exception action buttons (Cancel Order & 100% Refund, Confirm Refund, Sync Telemetry, Quote) upgraded to raised buttons.
-    - All telemetry and donut charts (`ordersDonutData`, `inventoryDonutData`, `workshopDonutData`, `dispatchDonutData`, `ticketDonutData`, `proposalsDonutData`, `customersDonutData`, `pipelineStages`) aligned with the 6-hex palette.
+- [x] **Centralized Dual-Mode Theme Engine, Tactile "Raised Layer" Visuals & Fixes 1–7 (`2026-11-27`):**
+  - **Removed CSS `!important` Patch Architecture (`apps/admin/src/index.css`):** Stripped legacy dark-to-light `!important` remap overrides; established clean CSS custom properties for Light (Daylight Linen `#F4EFE6`, Elevated Ivory `#FAF8F5`, Midnight Navy `#071739`, Slate `#4B6382`, Dusty Sky `#A4B5C4`, Fog Blue `#CDD5DB`, Warm Camel `#A68868`, Warm Sand `#E3C39D`) and Nocturne Dark Mode (`[data-theme="dark"]` with `#081122` canvas / `#101D36` card / `#F4EFE6` ivory ink).
+  - **Centralized Tokens & Context (`apps/admin/src/theme/themeTokens.ts`, `ThemeContext.tsx`):** Provided reactive `useTheme()` with SVG chart palette tokens (`palette.midnight`, `slate`, `sky`, `fog`, `camel`, `sand`, `emerald`, `amber`, `rose`, `track`, card/grid strokes, `thumbnailBg`) and persistent `data-theme` binding.
+  - **Tactile Raised Button & Nav Key System (`index.css`):** Standardized interactive controls across `App.tsx`, `LogisticsTab.tsx`, `TeamRbacPanel.tsx`, `DeliverySlipModal.tsx`, and `ModalFrame.tsx` onto `.btn-raised` + `.btn-raised-{neutral,primary,slate,sand,camel,sky,emerald,danger}` and `.sidebar-nav-{active,inactive}` with WCAG AA verified foreground colors, explicit `type="button"`/`submit`, and semantic `.surface-*`/`.ink-*`/`.badge-*`/`.input-theme` classes.
+  - **Form Accessibility & 1280px Responsive Fixes:** Bound unique `id`, `name`, `aria-label` across form inputs/selects/textareas, converted inline dialogs (`role="dialog" aria-modal="true"` / `<ModalFrame>`) with `max-h-[90vh] overflow-y-auto`, widened North India SVG pin map (`viewBox="0 0 880 730"`), changed 12-slab grid to `lg:grid-cols-6`, and removed table horizontal clipping at `1280x850`.
+  - **Backend & Workflow Fixes 1–7:**
+    - `GET/POST /api/admin/audit` (`AuditLog` hydration and action persistence).
+    - `POST /api/admin/system/backup` (JSON snapshot download with SHA-256 checksum & table counts).
+    - `PATCH /api/admin/settings` persisting `INVENTORY_LOCATION_BAYS`, `STAFF_DIRECTORY`, `MAINTENANCE_BYPASS_TOKEN` (honored by `/api/orders`), and live `appliedMigrationsCount`.
+    - `PATCH /api/orders/[id]` `AUTHORIZE_DISPATCH` stage gate + standalone printable `DeliverySlipModal`.
+    - Storefront PIN check & checkout (`logisticsEngine.ts`, `/api/pincodes/check`) enforcing `ZONE_GOVERNANCE_<productId>`.
+    - Staff-attributed `TicketMessage` (`sender = "STAFF"` when `isAdmin`/`isAdminDispatch`), Guest Checkout vs Registered Patron badges, 5-step Workshop Milestone stepper, dedicated `TEAM` Governance RBAC panel (`TeamRbacPanel.tsx`), and replacement of all blocking `alert()`/`confirm()`/`prompt()` dialogs with non-blocking banners/in-modal confirmations.
 
 ---
 
 ## 3. Verification Criteria
 1. All inspected modals stack cleanly without backdrop glitches or layout shifts.
 2. Closing child inspection modals restores exact prior scroll position and parent modal state.
-3. Zero TypeScript or Vite bundling errors (`tsc && vite build` built clean in 2.77s).
-4. Live verified on `devMachine` (`192.168.1.100:3002` Admin and `:3001` Storefront returning HTTP 200).
+3. Zero TypeScript or Vite/Next.js bundling errors (`pnpm --filter admin build` and `pnpm --filter storefront build`).
+4. Live verification pending/executed on `devMachine` (`192.168.1.100:3002` Admin and `:3001` Storefront) in Light & Dark modes.

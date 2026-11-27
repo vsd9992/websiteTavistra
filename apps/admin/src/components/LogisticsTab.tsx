@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { StaffRole, isActionPermitted } from "../rbac";
+import { useTheme } from "../theme/ThemeContext";
+import { ModalFrame } from "./ui/ModalFrame";
 
 export interface ZoneConfig {
   id: string;
@@ -64,9 +66,13 @@ interface LogisticsTabProps {
 }
 
 export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdated }: LogisticsTabProps) {
+  const { palette } = useTheme();
   const [subTab, setSubTab] = useState<"PINS" | "SLABS_ZONES" | "PRODUCT_OVERRIDES">("PINS");
   const [loading, setLoading] = useState(true);
   const [statusBanner, setStatusBanner] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    { type: "URBAN_884" } | { type: "DELETE_RULE"; rule: PincodeRuleRow } | null
+  >(null);
 
   const checkPermitted = () => {
     if (staffRole && !isActionPermitted(staffRole, "PINCODES_MUTATE")) {
@@ -474,11 +480,13 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
     }
   };
 
-  const handleImportUrban884 = async () => {
+  const handleImportUrban884 = async (confirmed = false) => {
     if (!checkPermitted()) return;
-    if (!confirm(`Import up to ${urbanCandidateCount} curated urban 6-digit PIN codes into PostgreSQL? Existing custom rules will be preserved.`)) {
+    if (!confirmed) {
+      setPendingConfirm({ type: "URBAN_884" });
       return;
     }
+    setPendingConfirm(null);
     try {
       const res = await fetch("/api/admin/pincodes", {
         method: "POST",
@@ -534,11 +542,13 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
     }
   };
 
-  const handleDeleteRule = async (rule: PincodeRuleRow) => {
+  const handleDeleteRule = async (rule: PincodeRuleRow, confirmed = false) => {
     if (!checkPermitted()) return;
-    if (!confirm(`Delete rule '${rule.pincode}'? Nested PINs matching this prefix will inherit the parent prefix or fallback.`)) {
+    if (!confirmed) {
+      setPendingConfirm({ type: "DELETE_RULE", rule });
       return;
     }
+    setPendingConfirm(null);
     try {
       const res = await fetch(`/api/admin/pincodes?id=${rule.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
@@ -712,30 +722,30 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
     return Array.from(map.values()).sort((a, b) => a.maxWeightGrams - b.maxWeightGrams);
   }, [rateMatrix]);
 
-  // Interactive India Map Regional Territories
+  // Interactive India Map Regional Territories (spaced cleanly for zero overlap at cardW=126 x cardH=46)
   const INDIA_MAP_REGIONS = [
-    { prefix2: "11", label: "Delhi NCR", state: "Delhi Hub", zone: "ZONE_A", x: 320, y: 195, hub: true },
-    { prefix2: "19", label: "Kashmir & Ladakh", state: "Ladakh", zone: "ZONE_E", x: 290, y: 70 },
-    { prefix2: "18", label: "Jammu", state: "J&K", zone: "ZONE_E", x: 245, y: 105 },
-    { prefix2: "17", label: "Himachal Pradesh", state: "Himachal", zone: "ZONE_B", x: 340, y: 115 },
-    { prefix2: "14", label: "Punjab (Ludhiana)", state: "Punjab", zone: "ZONE_B", x: 235, y: 150 },
-    { prefix2: "13", label: "Haryana North", state: "Haryana", zone: "ZONE_B", x: 295, y: 155 },
-    { prefix2: "24", label: "Uttarakhand", state: "Uttarakhand", zone: "ZONE_B", x: 395, y: 155 },
-    { prefix2: "30", label: "Rajasthan (Jaipur)", state: "Rajasthan", zone: "ZONE_B", x: 195, y: 240 },
-    { prefix2: "22", label: "Uttar Pradesh", state: "UP", zone: "ZONE_B", x: 440, y: 215 },
-    { prefix2: "80", label: "Bihar (Patna)", state: "Bihar", zone: "ZONE_D", x: 530, y: 245 },
-    { prefix2: "78", label: "Assam & NE", state: "Assam", zone: "ZONE_E", x: 670, y: 220 },
-    { prefix2: "70", label: "West Bengal (Kolkata)", state: "Kolkata", zone: "ZONE_C", x: 560, y: 330 },
-    { prefix2: "75", label: "Odisha (Bhubaneswar)", state: "Odisha", zone: "ZONE_D", x: 500, y: 405 },
-    { prefix2: "38", label: "Gujarat (Ahmedabad)", state: "Gujarat", zone: "ZONE_C", x: 145, y: 335 },
-    { prefix2: "45", label: "Madhya Pradesh", state: "MP", zone: "ZONE_D", x: 310, y: 315 },
-    { prefix2: "40", label: "Maharashtra (Mumbai)", state: "Mumbai/Pune", zone: "ZONE_C", x: 195, y: 420 },
-    { prefix2: "44", label: "Maharashtra East", state: "Nagpur", zone: "ZONE_D", x: 345, y: 395 },
-    { prefix2: "50", label: "Telangana (Hyderabad)", state: "Hyderabad", zone: "ZONE_C", x: 345, y: 475 },
-    { prefix2: "56", label: "Karnataka (Bengaluru)", state: "Bengaluru", zone: "ZONE_C", x: 270, y: 545 },
-    { prefix2: "60", label: "Tamil Nadu (Chennai)", state: "Chennai", zone: "ZONE_C", x: 375, y: 565 },
-    { prefix2: "68", label: "Kerala (Kochi)", state: "Kerala", zone: "ZONE_D", x: 270, y: 625 },
-    { prefix2: "64", label: "TN South (Coimbatore)", state: "Tamil Nadu", zone: "ZONE_D", x: 345, y: 625 },
+    { prefix2: "19", label: "Kashmir & Ladakh", state: "Ladakh", zone: "ZONE_E", x: 350, y: 48 },
+    { prefix2: "18", label: "Jammu", state: "J&K", zone: "ZONE_E", x: 185, y: 108 },
+    { prefix2: "17", label: "Himachal Pradesh", state: "Himachal", zone: "ZONE_B", x: 350, y: 108 },
+    { prefix2: "24", label: "Uttarakhand", state: "Uttarakhand", zone: "ZONE_B", x: 515, y: 108 },
+    { prefix2: "14", label: "Punjab (Ludhiana)", state: "Punjab", zone: "ZONE_B", x: 185, y: 168 },
+    { prefix2: "13", label: "Haryana North", state: "Haryana", zone: "ZONE_B", x: 350, y: 168 },
+    { prefix2: "11", label: "Delhi NCR", state: "Delhi Hub", zone: "ZONE_A", x: 350, y: 228, hub: true },
+    { prefix2: "22", label: "Uttar Pradesh", state: "UP", zone: "ZONE_B", x: 515, y: 228 },
+    { prefix2: "30", label: "Rajasthan (Jaipur)", state: "Rajasthan", zone: "ZONE_B", x: 185, y: 248 },
+    { prefix2: "80", label: "Bihar (Patna)", state: "Bihar", zone: "ZONE_D", x: 645, y: 288 },
+    { prefix2: "78", label: "Assam & NE", state: "Assam", zone: "ZONE_E", x: 785, y: 228 },
+    { prefix2: "38", label: "Gujarat (Ahmedabad)", state: "Gujarat", zone: "ZONE_C", x: 125, y: 355 },
+    { prefix2: "45", label: "Madhya Pradesh", state: "MP", zone: "ZONE_D", x: 350, y: 335 },
+    { prefix2: "70", label: "West Bengal (Kolkata)", state: "Kolkata", zone: "ZONE_C", x: 675, y: 365 },
+    { prefix2: "75", label: "Odisha (Bhubaneswar)", state: "Odisha", zone: "ZONE_D", x: 590, y: 445 },
+    { prefix2: "40", label: "Maharashtra (Mumbai)", state: "Mumbai/Pune", zone: "ZONE_C", x: 175, y: 445 },
+    { prefix2: "44", label: "Maharashtra East", state: "Nagpur", zone: "ZONE_D", x: 365, y: 420 },
+    { prefix2: "50", label: "Telangana (Hyderabad)", state: "Hyderabad", zone: "ZONE_C", x: 385, y: 505 },
+    { prefix2: "56", label: "Karnataka (Bengaluru)", state: "Bengaluru", zone: "ZONE_C", x: 250, y: 585 },
+    { prefix2: "60", label: "Tamil Nadu (Chennai)", state: "Chennai", zone: "ZONE_C", x: 445, y: 585 },
+    { prefix2: "68", label: "Kerala (Kochi)", state: "Kerala", zone: "ZONE_D", x: 250, y: 665 },
+    { prefix2: "64", label: "TN South (Coimbatore)", state: "Tamil Nadu", zone: "ZONE_D", x: 445, y: 665 },
   ];
 
   const prefixCount = pincodes.filter((p) => p.pincode.length < 6).length;
@@ -759,11 +769,11 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
       });
 
       const zoneColorMap: Record<string, string> = {
-        ZONE_A: "#c59b6d",
-        ZONE_B: "#38bdf8",
-        ZONE_C: "#10b981",
-        ZONE_D: "#818cf8",
-        ZONE_E: "#f43f5e",
+        ZONE_A: palette.camel,
+        ZONE_B: palette.sky,
+        ZONE_C: palette.emerald,
+        ZONE_D: palette.slate,
+        ZONE_E: palette.rose,
       };
 
       const slices = Object.entries(zoneCounts).map(([code, count]) => {
@@ -772,7 +782,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
           id: code,
           label: zoneObj ? `${zoneObj.code} (${zoneObj.name})` : code,
           count,
-          color: zoneColorMap[code] || "#a8a093",
+          color: zoneColorMap[code] || palette.fog,
           filterKey: code,
         };
       }).filter((s) => s.count > 0);
@@ -790,8 +800,8 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
       };
     } else {
       const slices = [
-        { id: "SERVICEABLE", label: "Serviceable (Active Whitelist)", count: serviceableCount, color: "#10b981", filterKey: "ACTIVE" },
-        { id: "SUSPENDED", label: "Suspended / Blocked", count: suspendedCount, color: "#f43f5e", filterKey: "DISABLED" },
+        { id: "SERVICEABLE", label: "Serviceable (Active Whitelist)", count: serviceableCount, color: palette.emerald, filterKey: "ACTIVE" },
+        { id: "SUSPENDED", label: "Suspended / Blocked", count: suspendedCount, color: palette.rose, filterKey: "DISABLED" },
       ].filter((s) => s.count > 0);
 
       const sumCount = slices.reduce((acc, s) => acc + s.count, 0) || 1;
@@ -806,56 +816,89 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
         centerLabel: "Verified Coverage",
       };
     }
-  }, [pincodes, zones, pincodeDonutView, serviceableCount, suspendedCount]);
+  }, [pincodes, zones, pincodeDonutView, serviceableCount, suspendedCount, palette]);
 
   return (
     <div className="space-y-6">
       {/* Header & Sub-Navigation */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#38332c] pb-4">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-theme pb-4">
         <div>
-          <h2 className="text-base font-semibold text-white">Logistics, Nested PIN Governance &amp; 12-Slab Engine</h2>
-          <p className="text-xs text-[#a8a093]">
-            Manage 3-tier hierarchical PIN rules (Region Prefix → District Hub → Exact 6-Digit PIN), the DB-backed 12-slab ladder, and product overrides.
+          <h2 className="text-base font-bold ink-primary">Logistics, Nested PIN Governance &amp; 12-Slab Engine</h2>
+          <p className="text-xs ink-secondary">
+            Manage 3-tier hierarchical PIN rules (Region Prefix → District Hub → Exact 6-Digit PIN), the DB-backed 12-slab ladder, and product zone slabs.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-[#1e1c19] p-1 rounded-xl border border-[#38332c]">
+        <div className="flex flex-wrap items-center gap-2 surface-inset p-1.5 rounded-xl">
           <button
+            type="button"
             onClick={() => setSubTab("PINS")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              subTab === "PINS" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093] hover:text-white"
+            className={`btn-raised px-3.5 py-1.5 text-xs ${
+              subTab === "PINS" ? "btn-raised-primary" : "btn-raised-neutral"
             }`}
           >
             PIN Hierarchy ({pincodes.length})
           </button>
           <button
+            type="button"
             onClick={() => setSubTab("SLABS_ZONES")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              subTab === "SLABS_ZONES" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093] hover:text-white"
+            className={`btn-raised px-3.5 py-1.5 text-xs ${
+              subTab === "SLABS_ZONES" ? "btn-raised-primary" : "btn-raised-neutral"
             }`}
           >
             12 Slabs &amp; Zone Matrix
           </button>
           <button
+            type="button"
             onClick={() => setSubTab("PRODUCT_OVERRIDES")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-              subTab === "PRODUCT_OVERRIDES" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093] hover:text-white"
+            className={`btn-raised px-3.5 py-1.5 text-xs ${
+              subTab === "PRODUCT_OVERRIDES" ? "btn-raised-primary" : "btn-raised-neutral"
             }`}
           >
-            Product Zone Overrides
+            Product Zone Slabs
           </button>
         </div>
       </div>
 
       {statusBanner && (
         <div
-          className={`p-3 rounded-xl text-xs font-medium border ${
-            statusBanner.isError
-              ? "bg-rose-950/50 border-rose-800 text-rose-200"
-              : "bg-emerald-950/50 border-emerald-800 text-emerald-200"
+          className={`p-3 rounded-xl text-xs font-medium ${
+            statusBanner.isError ? "badge-danger" : "badge-success"
           }`}
         >
           {statusBanner.text}
+        </div>
+      )}
+
+      {pendingConfirm && (
+        <div className="p-3.5 rounded-xl surface-card border-theme-strong flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <p className="ink-primary font-medium">
+            {pendingConfirm.type === "URBAN_884"
+              ? `Import up to ${urbanCandidateCount} curated urban 6-digit PIN codes into PostgreSQL? Existing custom rules will be preserved.`
+              : `Delete rule '${pendingConfirm.rule.pincode}'? Nested PINs matching this prefix will inherit the parent prefix or fallback.`}
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPendingConfirm(null)}
+              className="btn-raised btn-raised-neutral px-3 py-1.5 text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                pendingConfirm.type === "URBAN_884"
+                  ? handleImportUrban884(true)
+                  : handleDeleteRule(pendingConfirm.rule, true)
+              }
+              className={`btn-raised px-3 py-1.5 text-xs ${
+                pendingConfirm.type === "DELETE_RULE" ? "btn-raised-danger" : "btn-raised-primary"
+              }`}
+            >
+              {pendingConfirm.type === "DELETE_RULE" ? "Confirm Delete" : "Confirm Import"}
+            </button>
+          </div>
         </div>
       )}
 
@@ -866,71 +909,71 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
         <div className="space-y-6">
           {/* 4 Top Metric Pulse Cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-              <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">Registered PIN Rules</span>
-              <span className="text-2xl font-mono font-bold text-white mt-1 block">
+            <div className="p-4 rounded-2xl surface-card">
+              <span className="text-[10px] uppercase font-bold ink-secondary tracking-wider block">Registered PIN Rules</span>
+              <span className="text-2xl font-mono font-bold ink-primary mt-1 block">
                 {pincodes.length}
               </span>
-              <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
+              <div className="text-[11px] ink-secondary mt-0.5 flex items-center justify-between">
                 <span>{exactPinCount} Exact · {prefixCount} Prefixes</span>
-                <span className="text-[#c59b6d] font-medium">Hierarchical</span>
+                <span className="ink-accent font-semibold">Hierarchical</span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-              <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">Whitelist Health</span>
-              <span className="text-2xl font-mono font-bold text-emerald-400 mt-1 block">
+            <div className="p-4 rounded-2xl surface-card">
+              <span className="text-[10px] uppercase font-bold ink-secondary tracking-wider block">Whitelist Health</span>
+              <span className="text-2xl font-mono font-bold ink-success mt-1 block">
                 {pincodes.length > 0 ? Math.round((serviceableCount / pincodes.length) * 100) : 100}%
               </span>
-              <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
+              <div className="text-[11px] ink-secondary mt-0.5 flex items-center justify-between">
                 <span>{serviceableCount} Serviceable</span>
-                <span className={suspendedCount > 0 ? "text-amber-400 font-medium" : "text-emerald-400 font-medium"}>
+                <span className={suspendedCount > 0 ? "ink-warning font-semibold" : "ink-success font-semibold"}>
                   {suspendedCount} Suspended
                 </span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-              <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">Commercial Shipping Zones</span>
-              <span className="text-2xl font-mono font-bold text-[#38bdf8] mt-1 block">
+            <div className="p-4 rounded-2xl surface-card">
+              <span className="text-[10px] uppercase font-bold ink-secondary tracking-wider block">Commercial Shipping Zones</span>
+              <span className="text-2xl font-mono font-bold ink-info mt-1 block">
                 {zones.length} Zones
               </span>
-              <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
+              <div className="text-[11px] ink-secondary mt-0.5 flex items-center justify-between">
                 <span>Zone A through Zone E</span>
-                <span className="text-[#38bdf8] font-medium">Ex-Delhi Hub</span>
+                <span className="ink-info font-semibold">Ex-Delhi Hub</span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#24211d] border border-[#38332c]">
-              <span className="text-[10px] uppercase font-bold text-[#a8a093] tracking-wider block">12-Slab Fee Ladder</span>
-              <span className="text-lg font-mono font-bold text-white mt-1.5 block truncate">
+            <div className="p-4 rounded-2xl surface-card">
+              <span className="text-[10px] uppercase font-bold ink-secondary tracking-wider block">12-Slab Fee Ladder</span>
+              <span className="text-lg font-mono font-bold ink-primary mt-1.5 block truncate">
                 ₹{feeSlabs[0] ?? 0} – ₹{(feeSlabs[feeSlabs.length - 1] ?? 7500).toLocaleString("en-IN")}
               </span>
-              <div className="text-[11px] text-[#a8a093] mt-0.5 flex items-center justify-between">
+              <div className="text-[11px] ink-secondary mt-0.5 flex items-center justify-between">
                 <span>Origins: 110062, 110019</span>
-                <span className="text-emerald-400 font-medium">Approved</span>
+                <span className="ink-success font-semibold">Approved</span>
               </div>
             </div>
           </div>
 
           {/* Visual Section: Interactive India Map / Donut / Protocol Switcher (Collapses on Region Drill-down) */}
           {!activeRegionGroup && (
-            <div className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#38332c] pb-3">
+            <div className="p-5 rounded-2xl surface-card space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-theme pb-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-xs uppercase font-bold text-[#c59b6d] tracking-wider">
+                  <h3 className="text-xs uppercase font-bold ink-accent tracking-wider">
                     {visualMode === "MAP"
                       ? "Interactive India Delivery Zones Map"
                       : visualMode === "DONUT"
                       ? pincodeDonutData.title
                       : "Studio Delivery Governance Protocol (TAV-04)"}
                   </h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#181715] text-emerald-400 border border-[#38332c]">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold badge-success">
                     {visualMode === "MAP" ? "22 Regional Postal Nodes" : "Live DB Telemetry"}
                   </span>
                 </div>
-                <p className="text-[11px] text-[#a8a093] mt-0.5">
+                <p className="text-[11px] ink-secondary mt-0.5">
                   {visualMode === "MAP"
                     ? "Click any regional node or state card to drill down into its exact 6-digit PIN codes."
                     : visualMode === "DONUT"
@@ -940,12 +983,12 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
               </div>
 
               {/* View Switcher Controls */}
-              <div className="flex items-center gap-1 bg-[#181715] p-1 rounded-xl border border-[#38332c] shrink-0">
+              <div className="flex items-center gap-1.5 surface-inset p-1 rounded-xl shrink-0">
                 <button
                   type="button"
                   onClick={() => setVisualMode("MAP")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                    visualMode === "MAP" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093] hover:text-white"
+                  className={`btn-raised px-3 py-1.5 text-xs flex items-center gap-1.5 ${
+                    visualMode === "MAP" ? "btn-raised-camel" : "btn-raised-neutral"
                   }`}
                 >
                   <span>🗺</span>
@@ -954,8 +997,8 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                 <button
                   type="button"
                   onClick={() => setVisualMode("DONUT")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                    visualMode === "DONUT" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093] hover:text-white"
+                  className={`btn-raised px-3 py-1.5 text-xs flex items-center gap-1.5 ${
+                    visualMode === "DONUT" ? "btn-raised-camel" : "btn-raised-neutral"
                   }`}
                 >
                   <span>📊</span>
@@ -964,8 +1007,8 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                 <button
                   type="button"
                   onClick={() => setVisualMode("PROTOCOL")}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 ${
-                    visualMode === "PROTOCOL" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093] hover:text-white"
+                  className={`btn-raised px-3 py-1.5 text-xs flex items-center gap-1.5 ${
+                    visualMode === "PROTOCOL" ? "btn-raised-camel" : "btn-raised-neutral"
                   }`}
                 >
                   <span>📋</span>
@@ -977,76 +1020,76 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
             {/* VIEW 1: INTERACTIVE MAP OF INDIA */}
             {visualMode === "MAP" && (
               <div className="space-y-4">
-                <div className="relative rounded-2xl bg-[#16161a] border border-[#38332c] p-4 overflow-hidden">
+                <div className="relative rounded-2xl surface-inset p-4 overflow-hidden">
                   <svg
-                    viewBox="0 0 760 690"
+                    viewBox="0 0 880 730"
                     className="w-full h-auto select-none"
                     style={{ minHeight: "420px", maxHeight: "680px" }}
                   >
                     <defs>
                       <linearGradient id="hubPulse" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stopColor="#c59b6d" stopOpacity="0.4" />
-                        <stop offset="100%" stopColor="#c59b6d" stopOpacity="0" />
+                        <stop offset="0%" stopColor={palette.hubFill} stopOpacity="0.4" />
+                        <stop offset="100%" stopColor={palette.hubFill} stopOpacity="0" />
                       </linearGradient>
                       <radialGradient id="hubBeacon" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stopColor="#c59b6d" stopOpacity="1" />
-                        <stop offset="50%" stopColor="#c59b6d" stopOpacity="0.5" />
-                        <stop offset="100%" stopColor="#c59b6d" stopOpacity="0" />
+                        <stop offset="0%" stopColor={palette.hubFill} stopOpacity="1" />
+                        <stop offset="50%" stopColor={palette.hubFill} stopOpacity="0.5" />
+                        <stop offset="100%" stopColor={palette.hubFill} stopOpacity="0" />
                       </radialGradient>
                     </defs>
 
                     {/* Subtle Coordinate Graticule Grid */}
-                    <g opacity="0.15" stroke="#464037" strokeWidth="0.5" strokeDasharray="3 3">
-                      <line x1="50" y1="120" x2="710" y2="120" />
-                      <line x1="50" y1="240" x2="710" y2="240" />
-                      <line x1="50" y1="360" x2="710" y2="360" />
-                      <line x1="50" y1="480" x2="710" y2="480" />
-                      <line x1="50" y1="600" x2="710" y2="600" />
-                      <line x1="180" y1="50" x2="180" y2="650" />
-                      <line x1="320" y1="50" x2="320" y2="650" />
-                      <line x1="460" y1="50" x2="460" y2="650" />
-                      <line x1="600" y1="50" x2="600" y2="650" />
+                    <g opacity="0.2" stroke={palette.gridStroke} strokeWidth="0.6" strokeDasharray="3 3">
+                      <line x1="50" y1="120" x2="830" y2="120" />
+                      <line x1="50" y1="240" x2="830" y2="240" />
+                      <line x1="50" y1="360" x2="830" y2="360" />
+                      <line x1="50" y1="480" x2="830" y2="480" />
+                      <line x1="50" y1="600" x2="830" y2="600" />
+                      <line x1="185" y1="40" x2="185" y2="700" />
+                      <line x1="350" y1="40" x2="350" y2="700" />
+                      <line x1="515" y1="40" x2="515" y2="700" />
+                      <line x1="680" y1="40" x2="680" y2="700" />
                     </g>
 
                     {/* Geographic Cardinal Label Markers */}
-                    <text x="60" y="70" fill="#787165" fontSize="10" fontFamily="monospace">NW · 32°N 74°E</text>
-                    <text x="650" y="70" fill="#787165" fontSize="10" fontFamily="monospace">NE · 28°N 96°E</text>
-                    <text x="60" y="650" fill="#787165" fontSize="10" fontFamily="monospace">SW · 10°N 72°E</text>
-                    <text x="650" y="650" fill="#787165" fontSize="10" fontFamily="monospace">SE · 8°N 80°E</text>
+                    <text x="55" y="45" fill={palette.svgSecondaryText} fontSize="10" fontFamily="monospace">NW · 32°N 74°E</text>
+                    <text x="745" y="45" fill={palette.svgSecondaryText} fontSize="10" fontFamily="monospace">NE · 28°N 96°E</text>
+                    <text x="55" y="705" fill={palette.svgSecondaryText} fontSize="10" fontFamily="monospace">SW · 10°N 72°E</text>
+                    <text x="745" y="705" fill={palette.svgSecondaryText} fontSize="10" fontFamily="monospace">SE · 8°N 80°E</text>
 
-                    {/* Transit Corridor Curved Lines connecting Delhi NCR Hub (320, 195) to each region */}
+                    {/* Transit Corridor Curved Lines connecting Delhi NCR Hub (350, 228) to each region */}
                     {INDIA_MAP_REGIONS.filter((n) => !n.hub).map((n) => {
                       const zoneColors: Record<string, string> = {
-                        ZONE_A: "#c59b6d",
-                        ZONE_B: "#38bdf8",
-                        ZONE_C: "#10b981",
-                        ZONE_D: "#818cf8",
-                        ZONE_E: "#f43f5e",
+                        ZONE_A: palette.camel,
+                        ZONE_B: palette.sky,
+                        ZONE_C: palette.emerald,
+                        ZONE_D: palette.slate,
+                        ZONE_E: palette.rose,
                       };
-                      const color = zoneColors[n.zone] || "#a8a093";
+                      const color = zoneColors[n.zone] || palette.slate;
                       const isHovered = hoveredMapRegion === n.prefix2;
-                      const midX = (320 + n.x) / 2 + (n.x > 320 ? 15 : -15);
-                      const midY = (195 + n.y) / 2 - 10;
+                      const midX = (350 + n.x) / 2 + (n.x > 350 ? 15 : -15);
+                      const midY = (228 + n.y) / 2 - 10;
 
                       return (
                         <path
                           key={`corridor-${n.prefix2}`}
-                          d={`M 320 195 Q ${midX} ${midY} ${n.x} ${n.y}`}
+                          d={`M 350 228 Q ${midX} ${midY} ${n.x} ${n.y}`}
                           fill="none"
                           stroke={color}
-                          strokeWidth={isHovered ? 2.5 : 1}
+                          strokeWidth={isHovered ? 2.5 : 1.15}
                           strokeDasharray={isHovered ? "none" : "3 3"}
-                          opacity={isHovered ? 1 : 0.28}
+                          opacity={isHovered ? 1 : 0.4}
                           className="transition-all duration-300"
                         />
                       );
                     })}
 
                     {/* Central Dispatch Hub: Delhi NCR Beacon */}
-                    <g transform="translate(320, 195)">
+                    <g transform="translate(350, 228)">
                       <circle cx="0" cy="0" r="32" fill="url(#hubBeacon)" opacity="0.3" className="animate-pulse" />
-                      <circle cx="0" cy="0" r="18" fill="#c59b6d" fillOpacity="0.2" />
-                      <circle cx="0" cy="0" r="7" fill="#c59b6d" stroke="#181715" strokeWidth="2" />
+                      <circle cx="0" cy="0" r="18" fill={palette.hubFill} fillOpacity="0.2" />
+                      <circle cx="0" cy="0" r="7" fill={palette.hubFill} stroke={palette.hubStroke} strokeWidth="2" />
                     </g>
 
                     {/* 22 Interactive Regional Nodes */}
@@ -1057,14 +1100,14 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                       const zoneCode = group ? group.zoneCode : n.zone;
 
                       const zoneColors: Record<string, string> = {
-                        ZONE_A: "#c59b6d",
-                        ZONE_B: "#38bdf8",
-                        ZONE_C: "#10b981",
-                        ZONE_D: "#818cf8",
-                        ZONE_E: "#f43f5e",
+                        ZONE_A: palette.camel,
+                        ZONE_B: palette.sky,
+                        ZONE_C: palette.emerald,
+                        ZONE_D: palette.slate,
+                        ZONE_E: palette.rose,
                       };
-                      const color = zoneColors[zoneCode] || "#a8a093";
-                      const cardW = 124;
+                      const color = zoneColors[zoneCode] || palette.slate;
+                      const cardW = 126;
                       const cardH = 46;
 
                       return (
@@ -1081,40 +1124,40 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                             width={cardW}
                             height={cardH}
                             rx="10"
-                            fill={isHovered ? "#24211d" : "#181715"}
-                            stroke={isHovered ? color : "#38332c"}
-                            strokeWidth={isHovered ? 2 : 1}
-                            filter={isHovered ? "drop-shadow(0 4px 12px rgba(0,0,0,0.6))" : "none"}
+                            fill={isHovered ? palette.cardHoverFill : palette.cardFill}
+                            stroke={isHovered ? color : palette.cardStroke}
+                            strokeWidth={isHovered ? 2 : 1.15}
+                            filter={isHovered ? "drop-shadow(0 4px 10px rgba(7,23,57,0.22))" : "none"}
                           />
 
                           {/* Left Accent Color Indicator */}
                           <rect
                             x="0"
                             y="0"
-                            width="4"
+                            width="4.5"
                             height={cardH}
                             rx="2"
                             fill={color}
                           />
 
                           {/* Top Row: 2-Digit Postal Prefix & Zone Badge */}
-                          <text x="10" y="16" fill={color} fontSize="9" fontWeight="bold" fontFamily="monospace">
+                          <text x="10" y="15" fill={palette.svgPrimaryText} fontSize="9" fontWeight="bold" fontFamily="monospace">
                             {n.prefix2}xxxx
                           </text>
-                          <text x={cardW - 8} y="16" textAnchor="end" fill={color} fontSize="8.5" fontWeight="600">
+                          <text x={cardW - 8} y="15" textAnchor="end" fill={palette.svgSecondaryText} fontSize="8" fontWeight="700">
                             {zoneCode.replace("_", " ")}
                           </text>
 
                           {/* Middle Row: Region / City Label */}
-                          <text x="10" y="29" fill="#ffffff" fontSize="10.5" fontWeight="600">
+                          <text x="10" y="28.5" fill={palette.svgPrimaryText} fontSize="10" fontWeight="700">
                             {n.label}
                           </text>
 
                           {/* Bottom Row: Active PIN Count */}
-                          <text x="10" y="40" fill="#a8a093" fontSize="8.5">
-                            {activeCount} verified PINs
+                          <text x="10" y="40" fill={palette.svgSecondaryText} fontSize="8.5">
+                            {activeCount} PINs
                           </text>
-                          <text x={cardW - 8} y="40" textAnchor="end" fill="#c59b6d" fontSize="8.5">
+                          <text x={cardW - 8} y="40" textAnchor="end" fill={palette.svgPrimaryText} fontSize="8" fontWeight="600">
                             Drill-down →
                           </text>
                         </g>
@@ -1124,80 +1167,38 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                 </div>
 
                 {/* Shipping Zone Legend & Quick Filter */}
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#181715] p-3 rounded-xl border border-[#38332c] text-xs">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-[10px] uppercase font-bold text-[#787165]">Zone Legend:</span>
-                    <button
-                      type="button"
-                      onClick={() => setFilterZone(filterZone === "ZONE_A" ? "ALL" : "ZONE_A")}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
-                        filterZone === "ZONE_A"
-                          ? "bg-[#c59b6d] text-[#181715] font-semibold border-[#c59b6d]"
-                          : "bg-[#24211d] border-[#38332c] text-white hover:border-[#4d473d]"
-                      }`}
-                    >
-                      <span className="h-2 w-2 rounded-full bg-[#c59b6d]" />
-                      <span>Zone A: Delhi NCR (2–3d)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFilterZone(filterZone === "ZONE_B" ? "ALL" : "ZONE_B")}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
-                        filterZone === "ZONE_B"
-                          ? "bg-[#38bdf8] text-[#181715] font-semibold border-[#38bdf8]"
-                          : "bg-[#24211d] border-[#38332c] text-white hover:border-[#4d473d]"
-                      }`}
-                    >
-                      <span className="h-2 w-2 rounded-full bg-[#38bdf8]" />
-                      <span>Zone B: North/Regional (3–5d)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFilterZone(filterZone === "ZONE_C" ? "ALL" : "ZONE_C")}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
-                        filterZone === "ZONE_C"
-                          ? "bg-[#10b981] text-[#181715] font-semibold border-[#10b981]"
-                          : "bg-[#24211d] border-[#38332c] text-white hover:border-[#4d473d]"
-                      }`}
-                    >
-                      <span className="h-2 w-2 rounded-full bg-[#10b981]" />
-                      <span>Zone C: Metros (4–6d)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFilterZone(filterZone === "ZONE_D" ? "ALL" : "ZONE_D")}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
-                        filterZone === "ZONE_D"
-                          ? "bg-[#818cf8] text-[#181715] font-semibold border-[#818cf8]"
-                          : "bg-[#24211d] border-[#38332c] text-white hover:border-[#4d473d]"
-                      }`}
-                    >
-                      <span className="h-2 w-2 rounded-full bg-[#818cf8]" />
-                      <span>Zone D: Rest of India (5–7d)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFilterZone(filterZone === "ZONE_E" ? "ALL" : "ZONE_E")}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] transition-colors ${
-                        filterZone === "ZONE_E"
-                          ? "bg-[#f43f5e] text-[#181715] font-semibold border-[#f43f5e]"
-                          : "bg-[#24211d] border-[#38332c] text-white hover:border-[#4d473d]"
-                      }`}
-                    >
-                      <span className="h-2 w-2 rounded-full bg-[#f43f5e]" />
-                      <span>Zone E: Remote (7–10d)</span>
-                    </button>
+                <div className="flex flex-wrap items-center justify-between gap-3 surface-inset p-3 rounded-xl text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] uppercase font-bold ink-muted">Zone Legend:</span>
+                    {[
+                      { code: "ZONE_A", color: palette.camel, label: "Zone A: Delhi NCR (2–3d)" },
+                      { code: "ZONE_B", color: palette.sky, label: "Zone B: North/Regional (3–5d)" },
+                      { code: "ZONE_C", color: palette.emerald, label: "Zone C: Metros (4–6d)" },
+                      { code: "ZONE_D", color: palette.slate, label: "Zone D: Rest of India (5–7d)" },
+                      { code: "ZONE_E", color: palette.rose, label: "Zone E: Remote (7–10d)" },
+                    ].map((z) => {
+                      const active = filterZone === z.code;
+                      return (
+                        <button
+                          key={z.code}
+                          type="button"
+                          onClick={() => setFilterZone(active ? "ALL" : z.code)}
+                          className={`btn-raised flex items-center gap-1.5 px-2.5 py-1 text-[11px] ${
+                            active ? "btn-raised-primary" : "btn-raised-neutral"
+                          }`}
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full shrink-0 border border-theme" style={{ backgroundColor: z.color }} />
+                          <span>{z.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   {filterZone !== "ALL" && (
                     <button
                       type="button"
                       onClick={() => setFilterZone("ALL")}
-                      className="text-[11px] text-[#c59b6d] hover:underline"
+                      className="btn-raised btn-raised-neutral px-2.5 py-1 text-[11px]"
                     >
                       Clear Filter ✕
                     </button>
@@ -1209,18 +1210,18 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
             {/* VIEW 2: ZONES & COVERAGE DONUT */}
             {visualMode === "DONUT" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-[#181715] border border-[#38332c] space-y-4">
-                  <div className="flex items-center justify-between border-b border-[#38332c] pb-2">
-                    <span className="text-xs font-semibold text-white">{pincodeDonutData.title}</span>
-                    <div className="flex items-center gap-1 bg-[#1e1c19] p-0.5 rounded-lg border border-[#38332c]">
+                <div className="p-4 rounded-xl surface-inset space-y-4">
+                  <div className="flex items-center justify-between border-b border-theme pb-2">
+                    <span className="text-xs font-semibold ink-primary">{pincodeDonutData.title}</span>
+                    <div className="flex items-center gap-1 surface-sub p-1 rounded-lg">
                       <button
                         type="button"
                         onClick={() => {
                           setPincodeDonutView("ZONE");
                           setHoveredPincodeSlice(null);
                         }}
-                        className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors ${
-                          pincodeDonutView === "ZONE" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093]"
+                        className={`btn-raised px-2.5 py-0.5 text-[10px] ${
+                          pincodeDonutView === "ZONE" ? "btn-raised-primary" : "btn-raised-neutral"
                         }`}
                       >
                         Zones
@@ -1231,8 +1232,8 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                           setPincodeDonutView("STATUS");
                           setHoveredPincodeSlice(null);
                         }}
-                        className={`px-2 py-0.5 rounded text-[10px] font-semibold transition-colors ${
-                          pincodeDonutView === "STATUS" ? "bg-[#c59b6d] text-[#181715]" : "text-[#a8a093]"
+                        className={`btn-raised px-2.5 py-0.5 text-[10px] ${
+                          pincodeDonutView === "STATUS" ? "btn-raised-primary" : "btn-raised-neutral"
                         }`}
                       >
                         Status
@@ -1254,7 +1255,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                               cy="50"
                               r={r}
                               fill="transparent"
-                              stroke="#2a2722"
+                              stroke={palette.track}
                               strokeWidth="13"
                             />
                             {pincodeDonutData.slices.map((slice) => {
@@ -1292,12 +1293,12 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
 
                       {/* Donut Center Hub Info */}
                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none text-center px-4">
-                        <span className="text-2xl font-mono font-bold text-white tracking-tight">
+                        <span className="text-2xl font-mono font-bold ink-primary tracking-tight">
                           {hoveredPincodeSlice
                             ? pincodeDonutData.slices.find((s) => s.id === hoveredPincodeSlice)?.count
                             : pincodeDonutData.centerNumber}
                         </span>
-                        <span className="text-[9px] uppercase font-bold text-[#c59b6d] tracking-wider max-w-[85px] leading-tight mt-0.5 line-clamp-2">
+                        <span className="text-[9px] uppercase font-bold ink-accent tracking-wider max-w-[85px] leading-tight mt-0.5 line-clamp-2">
                           {hoveredPincodeSlice
                             ? pincodeDonutData.slices.find((s) => s.id === hoveredPincodeSlice)?.label
                             : pincodeDonutData.centerLabel}
@@ -1315,7 +1316,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                             onMouseEnter={() => setHoveredPincodeSlice(slice.id)}
                             onMouseLeave={() => setHoveredPincodeSlice(null)}
                             className={`flex items-center justify-between p-1.5 rounded-lg text-xs cursor-pointer transition-all ${
-                              isHovered ? "bg-[#2e2a24] text-white" : "hover:bg-[#25221d] text-[#a8a093]"
+                              isHovered ? "surface-card ink-primary" : "surface-row-hover ink-secondary"
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -1326,8 +1327,8 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                               <span className="truncate text-[11px]">{slice.label}</span>
                             </div>
                             <div className="flex items-center gap-2 shrink-0 font-mono text-[11px]">
-                              <span className="font-semibold text-white">{slice.count}</span>
-                              <span className="text-[#787165] text-[10px]">({slice.pct}%)</span>
+                              <span className="font-semibold ink-primary">{slice.count}</span>
+                              <span className="ink-muted text-[10px]">({slice.pct}%)</span>
                             </div>
                           </div>
                         );
@@ -1337,30 +1338,30 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                 </div>
 
                 {/* Studio Delivery Protocol Summary */}
-                <div className="p-4 rounded-xl bg-[#181715] border border-[#38332c] space-y-3 flex flex-col justify-between text-xs">
+                <div className="p-4 rounded-xl surface-inset space-y-3 flex flex-col justify-between text-xs">
                   <div>
-                    <h4 className="text-xs uppercase font-bold text-[#c59b6d] tracking-wider mb-1">
+                    <h4 className="text-xs uppercase font-bold ink-accent tracking-wider mb-1">
                       Tavistra Studio Delivery Protocol (TAV-04)
                     </h4>
-                    <p className="text-[#a8a093] text-[11px]">
+                    <p className="ink-secondary text-[11px]">
                       Postal coverage operates under strict statutory rules ensuring reliable courier delivery without freight damage.
                     </p>
                   </div>
                   <div className="space-y-2">
-                    <div className="p-2.5 rounded-lg bg-[#24211d] border border-[#38332c]">
-                      <strong className="text-white block font-medium">Strict Whitelist Policy:</strong>
-                      <span className="text-[#a8a093] text-[11px]">
+                    <div className="p-2.5 rounded-lg surface-card">
+                      <strong className="ink-primary block font-medium">Strict Whitelist Policy:</strong>
+                      <span className="ink-secondary text-[11px]">
                         PINs not explicitly verified in this directory default to non-serviceable on the storefront.
                       </span>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-[#24211d] border border-[#38332c]">
-                      <strong className="text-white block font-medium">12-Slab Fee Engine:</strong>
-                      <span className="text-[#a8a093] text-[11px]">
+                    <div className="p-2.5 rounded-lg surface-card">
+                      <strong className="ink-primary block font-medium">12-Slab Fee Engine:</strong>
+                      <span className="ink-secondary text-[11px]">
                         All delivery fees are tax-inclusive and bind strictly to the approved 12-slab ladder.
                       </span>
                     </div>
                   </div>
-                  <div className="pt-1 text-[11px] text-[#787165] border-t border-[#38332c] flex justify-between">
+                  <div className="pt-1 text-[11px] ink-muted border-t border-theme flex justify-between">
                     <span>Approved Origins: Delhi Hub</span>
                     <span>Divisor: 5,000,000 mm³</span>
                   </div>
@@ -1370,23 +1371,23 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
 
             {/* VIEW 3: PROTOCOL DIRECTORY */}
             {visualMode === "PROTOCOL" && (
-              <div className="p-5 rounded-xl bg-[#181715] border border-[#38332c] space-y-3 text-xs text-[#a8a093]">
-                <h4 className="text-sm font-semibold text-white">Full TAV-04 Delivery Governance Architecture</h4>
+              <div className="p-5 rounded-xl surface-inset space-y-3 text-xs ink-secondary">
+                <h4 className="text-sm font-semibold ink-primary">Full TAV-04 Delivery Governance Architecture</h4>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-                  <div className="p-3 rounded-xl bg-[#24211d] border border-[#38332c] space-y-1">
-                    <strong className="text-[#c59b6d] block font-semibold">1. Whitelist Hierarchy</strong>
+                  <div className="p-3 rounded-xl surface-card space-y-1">
+                    <strong className="ink-accent block font-semibold">1. Whitelist Hierarchy</strong>
                     <p className="text-[11px]">
                       Resolution evaluates from most specific to parent prefix: Exact 6-Digit PIN → 4-Digit District Hub → 2-Digit Region Prefix.
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#24211d] border border-[#38332c] space-y-1">
-                    <strong className="text-emerald-400 block font-semibold">2. Volumetric Formula</strong>
+                  <div className="p-3 rounded-xl surface-card space-y-1">
+                    <strong className="ink-success block font-semibold">2. Volumetric Formula</strong>
                     <p className="text-[11px]">
                       Volumetric weight (kg) = (Length × Width × Height in mm) / 5,000,000. Customer fee is calculated on max(actual, volumetric).
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#24211d] border border-[#38332c] space-y-1">
-                    <strong className="text-[#38bdf8] block font-semibold">3. Ex-Delhi Transit Windows</strong>
+                  <div className="p-3 rounded-xl surface-card space-y-1">
+                    <strong className="ink-info block font-semibold">3. Ex-Delhi Transit Windows</strong>
                     <p className="text-[11px]">
                       Zone A (2–3d), Zone B (3–5d), Zone C (4–6d), Zone D (5–7d), Zone E (7–10d). All shipments depart strictly from approved studio origins.
                     </p>
@@ -1398,28 +1399,32 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
           )}
 
           {/* Live 6-Digit Resolution Simulator */}
-          <div className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] space-y-4">
+          <div className="p-5 rounded-2xl surface-card space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-white">Live Nested PIN Resolution Simulator</h3>
-                <p className="text-xs text-[#a8a093]">
+                <h3 className="text-sm font-semibold ink-primary">Live Nested PIN Resolution Simulator</h3>
+                <p className="text-xs ink-secondary">
                   Test any 6-digit Indian PIN code to trace parent prefix or exact override hierarchy, and create an override in 1 click.
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <input
+                  id="logistics-sim-pin"
+                  name="simPin"
+                  aria-label="Test 6-digit PIN code"
                   type="text"
                   maxLength={6}
                   placeholder="Enter 6-digit PIN"
                   value={simPin}
                   onChange={(e) => setSimPin(e.target.value.replace(/\D/g, ""))}
                   onKeyDown={(e) => e.key === "Enter" && handleSimulatePin()}
-                  className="rounded-lg border border-[#464037] bg-[#16161a] px-3 py-1.5 text-xs text-white font-mono w-36 focus:border-[#c59b6d] focus:outline-none"
+                  className="input-theme rounded-lg px-3 py-1.5 text-xs font-mono w-36"
                 />
                 <button
+                  type="button"
                   onClick={handleSimulatePin}
                   disabled={simLoading}
-                  className="px-4 py-1.5 rounded-lg bg-[#c59b6d] text-[#181715] font-semibold text-xs hover:bg-[#d6aa7c] transition-colors"
+                  className="btn-raised btn-raised-primary px-4 py-1.5 text-xs"
                 >
                   {simLoading ? "Testing..." : "Simulate"}
                 </button>
@@ -1430,7 +1435,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                       setSimResult(null);
                       setSimPin("");
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-[#2a2722] hover:bg-[#38332c] text-[#a8a093] hover:text-white border border-[#464037] text-xs font-semibold transition-colors flex items-center gap-1"
+                    className="btn-raised btn-raised-neutral px-3 py-1.5 text-xs flex items-center gap-1"
                     title="Reset Simulation"
                   >
                     <span>✕</span>
@@ -1442,7 +1447,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
 
             {/* Quick Test Presets */}
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[10px] text-[#787165] uppercase font-bold mr-1">Quick Presets:</span>
+              <span className="text-[10px] ink-muted uppercase font-bold mr-1">Quick Presets:</span>
               {[
                 { pin: "110001", label: "Delhi NCR (Zone A)" },
                 { pin: "141001", label: "Punjab (Zone B)" },
@@ -1459,7 +1464,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                       .then((r) => r.ok && r.json())
                       .then((d) => d && setSimResult(d));
                   }}
-                  className="px-2 py-0.5 rounded-md bg-[#181715] hover:bg-[#2e2a24] text-[10px] text-[#c59b6d] border border-[#38332c] transition-colors font-mono"
+                  className="btn-raised btn-raised-neutral px-2.5 py-1 text-[10px] font-mono"
                 >
                   ⚡ {p.pin} · {p.label}
                 </button>
@@ -1467,46 +1472,45 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
             </div>
 
             {simResult && (
-              <div className="p-4 rounded-xl bg-[#16161a] border border-[#38332c] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+              <div className="p-4 rounded-xl surface-inset flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-sm text-white">{simResult.pincode}</span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono font-bold text-sm ink-primary">{simResult.pincode}</span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        simResult.isServiceable
-                          ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
-                          : "bg-rose-950 text-rose-300 border border-rose-800"
+                        simResult.isServiceable ? "badge-success" : "badge-danger"
                       }`}
                     >
                       {simResult.isServiceable ? "SERVICEABLE" : "SUSPENDED / BLOCKED"}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#2a2722] text-[#c59b6d] text-[10px] font-mono">
+                    <span className="px-2 py-0.5 rounded badge-warm text-[10px] font-mono">
                       Resolution: {simResult.resolutionType}
                       {simResult.matchedRulePrefix ? ` (Matched Rule: ${simResult.matchedRulePrefix})` : ""}
                     </span>
                   </div>
-                  <p className="text-[#a8a093]">
-                    Destination: <strong className="text-white">{simResult.city || "Unknown"}, {simResult.state}</strong> · Assigned Zone: <strong className="text-white">{simResult.zoneName}</strong> ({simResult.transitDaysEstimate})
+                  <p className="ink-secondary">
+                    Destination: <strong className="ink-primary">{simResult.city || "Unknown"}, {simResult.state}</strong> · Assigned Zone: <strong className="ink-primary">{simResult.zoneName}</strong> ({simResult.transitDaysEstimate})
                   </p>
                   {simResult.unserviceableReason && (
-                    <p className="text-rose-400">Notice: {simResult.unserviceableReason}</p>
+                    <p className="ink-danger">Notice: {simResult.unserviceableReason}</p>
                   )}
                 </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   <button
                     type="button"
                     onClick={() => {
                       setSimResult(null);
                       setSimPin("");
                     }}
-                    className="px-3 py-2 rounded-lg bg-[#24211d] hover:bg-[#2e2a24] text-[#a8a093] hover:text-white border border-[#38332c] text-xs font-semibold transition-colors flex items-center gap-1.5"
+                    className="btn-raised btn-raised-neutral px-3 py-1.5 text-xs flex items-center gap-1.5"
                     title="Clear simulated result"
                   >
                     <span>✕</span>
                     <span>Reset Simulation</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() =>
                       openModalForPin({
                         pincodePrefix: simResult.pincode,
@@ -1517,7 +1521,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                         unserviceableReason: "",
                       })
                     }
-                    className="px-3.5 py-2 rounded-lg bg-[#c59b6d] text-[#181715] hover:bg-[#d6aa7c] text-xs font-semibold transition-colors"
+                    className="btn-raised btn-raised-primary px-3.5 py-1.5 text-xs"
                   >
                     {simResult.resolutionType === "EXACT_6_DIGIT"
                       ? `Edit PIN ${simResult.pincode}`
@@ -1525,8 +1529,9 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                   </button>
                   {simResult.pincode?.length === 6 && (
                     <button
+                      type="button"
                       onClick={() => openRegionDetail(simResult.pincode.slice(0, 2), simResult.pincode)}
-                      className="px-3 py-2 rounded-lg bg-[#2a2722] border border-[#464037] text-white hover:border-[#c59b6d] text-xs font-semibold transition-colors"
+                      className="btn-raised btn-raised-slate px-3 py-1.5 text-xs"
                     >
                       Open Region {simResult.pincode.slice(0, 2)} →
                     </button>
@@ -1545,14 +1550,16 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => openModalForPin()}
-                    className="px-4 py-2 rounded-xl bg-[#c59b6d] text-[#181715] font-semibold text-xs hover:bg-[#d6aa7c] transition-colors"
+                    className="btn-raised btn-raised-primary px-4 py-2 text-xs"
                   >
                     + Add PIN or Region
                   </button>
                   <button
-                    onClick={handleImportUrban884}
-                    className="px-4 py-2 rounded-xl bg-[#2a2722] border border-[#464037] text-white font-semibold text-xs hover:border-[#c59b6d] transition-colors"
+                    type="button"
+                    onClick={() => handleImportUrban884()}
+                    className="btn-raised btn-raised-neutral px-4 py-2 text-xs"
                   >
                     Sync {urbanCandidateCount} Urban Hub PINs to DB
                   </button>
@@ -1560,16 +1567,22 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
 
                 <div className="flex flex-wrap items-center gap-2">
                   <input
+                    id="logistics-region-search"
+                    name="pinSearch"
+                    aria-label="Search region, state, city, or PIN"
                     type="text"
                     placeholder="Search 2-digit region, state, city, or 6-digit PIN..."
                     value={pinSearch}
                     onChange={(e) => setPinSearch(e.target.value)}
-                    className="rounded-xl border border-[#464037] bg-[#24211d] px-3 py-1.5 text-xs text-white placeholder-[#787165] w-64 focus:border-[#c59b6d] focus:outline-none"
+                    className="input-theme rounded-xl px-3 py-1.5 text-xs w-64"
                   />
                   <select
+                    id="logistics-filter-zone"
+                    name="filterZone"
+                    aria-label="Filter by shipping zone"
                     value={filterZone}
                     onChange={(e) => setFilterZone(e.target.value)}
-                    className="rounded-xl border border-[#464037] bg-[#24211d] px-3 py-1.5 text-xs text-white focus:outline-none"
+                    className="input-theme rounded-xl px-3 py-1.5 text-xs"
                   >
                     <option value="ALL">All Zones</option>
                     {zones.map((z) => (
@@ -1577,9 +1590,12 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                     ))}
                   </select>
                   <select
+                    id="logistics-filter-status"
+                    name="filterStatus"
+                    aria-label="Filter by region serviceability status"
                     value={filterStatus}
                     onChange={(e) => setFilterStatus(e.target.value)}
-                    className="rounded-xl border border-[#464037] bg-[#24211d] px-3 py-1.5 text-xs text-white focus:outline-none"
+                    className="input-theme rounded-xl px-3 py-1.5 text-xs"
                   >
                     <option value="ALL">All Regions</option>
                     <option value="ACTIVE">Active Regions</option>
@@ -1596,19 +1612,20 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                 const parentGroup = regionGroups.find((g) => g.prefix2 === p2);
 
                 return (
-                  <div className="p-3.5 rounded-xl bg-[#1e1c19] border border-[#c59b6d]/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="p-3.5 rounded-xl surface-sub border border-theme-strong flex flex-wrap items-center justify-between gap-3 text-xs">
                     {exactMatch ? (
                       <>
                         <div>
-                          <span className="text-emerald-400 font-semibold">Found PIN {q}</span> in Region{" "}
-                          <strong className="text-white">{p2} ({parentGroup?.regionName || exactMatch.state})</strong> —{" "}
-                          <span className={exactMatch.isServiceable ? "text-emerald-300" : "text-rose-400"}>
+                          <span className="ink-success font-semibold">Found PIN {q}</span> in Region{" "}
+                          <strong className="ink-primary">{p2} ({parentGroup?.regionName || exactMatch.state})</strong> —{" "}
+                          <span className={exactMatch.isServiceable ? "ink-success font-semibold" : "ink-danger font-semibold"}>
                             {exactMatch.isServiceable ? "Serviceable" : "Disabled"}
                           </span>
                         </div>
                         <button
+                          type="button"
                           onClick={() => openRegionDetail(p2, q)}
-                          className="px-3 py-1.5 rounded-lg bg-[#c59b6d] text-[#181715] font-semibold"
+                          className="btn-raised btn-raised-primary px-3 py-1.5 text-xs"
                         >
                           Manage {q} in Region {p2} →
                         </button>
@@ -1616,11 +1633,12 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                     ) : (
                       <>
                         <div>
-                          <span className="text-amber-400 font-semibold">PIN {q} is NOT in the verified system directory</span>{" "}
-                          <span className="text-[#a8a093]">(Storefront treats unlisted PINs as Not Serviceable).</span>
+                          <span className="ink-warning font-semibold">PIN {q} is NOT in the verified system directory</span>{" "}
+                          <span className="ink-secondary">(Storefront treats unlisted PINs as Not Serviceable).</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
+                            type="button"
                             onClick={() =>
                               openModalForPin({
                                 pincodePrefix: q,
@@ -1630,14 +1648,15 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                                 isServiceable: true,
                               })
                             }
-                            className="px-3 py-1.5 rounded-lg bg-[#c59b6d] text-[#181715] font-semibold"
+                            className="btn-raised btn-raised-primary px-3 py-1.5 text-xs"
                           >
                             + Add &amp; Enable {q}
                           </button>
                           {parentGroup && (
                             <button
+                              type="button"
                               onClick={() => openRegionDetail(p2)}
-                              className="px-3 py-1.5 rounded-lg bg-[#2a2722] text-white border border-[#464037]"
+                              className="btn-raised btn-raised-neutral px-3 py-1.5 text-xs"
                             >
                               Open Region {p2} →
                             </button>
@@ -1650,9 +1669,9 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
               })()}
 
               {/* Main Region List (2-Digit Prefixes) */}
-              <div className="rounded-2xl border border-[#38332c] bg-[#24211d] overflow-x-auto">
+              <div className="rounded-2xl surface-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#1e1c19] border-b border-[#38332c] text-[11px] uppercase tracking-wider text-[#a8a093]">
+                  <thead className="surface-table-head border-b border-theme text-[11px] uppercase tracking-wider ink-secondary">
                     <tr>
                       <th className="py-3 px-4">2-Digit Prefix</th>
                       <th className="py-3 px-4">Main Region / State</th>
@@ -1662,48 +1681,48 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#38332c]">
+                  <tbody className="divide-y divide-theme">
                     {loading ? (
                       <tr>
-                        <td colSpan={6} className="py-10 text-center text-[#a8a093]">Loading regional PIN directory...</td>
+                        <td colSpan={6} className="py-10 text-center ink-secondary">Loading regional PIN directory...</td>
                       </tr>
                     ) : filteredRegions.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-10 text-center text-[#a8a093]">No matching regions found.</td>
+                        <td colSpan={6} className="py-10 text-center ink-secondary">No matching regions found.</td>
                       </tr>
                     ) : (
                       filteredRegions.map((group) => (
                         <tr
                           key={group.prefix2}
                           onClick={() => openRegionDetail(group.prefix2)}
-                          className="hover:bg-[#2a2722]/70 cursor-pointer transition-colors"
+                          className="surface-row-hover cursor-pointer transition-colors"
                         >
                           <td className="py-3.5 px-4">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#2a2722] border border-[#464037] font-mono font-bold text-[#c59b6d] text-sm">
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg badge-warm font-mono font-bold text-sm">
                               {group.prefix2}xxxx
                             </span>
                           </td>
                           <td className="py-3.5 px-4">
-                            <div className="text-white font-semibold">{group.regionName}</div>
-                            <div className="text-[11px] text-[#a8a093]">{group.stateName}</div>
+                            <div className="ink-primary font-semibold">{group.regionName}</div>
+                            <div className="text-[11px] ink-secondary">{group.stateName}</div>
                           </td>
                           <td className="py-3.5 px-4">
-                            <span className="px-2 py-0.5 rounded bg-[#2a2722] text-[#c59b6d] text-[11px] font-semibold">
+                            <span className="px-2 py-0.5 rounded badge-neutral text-[11px] font-semibold">
                               {group.zoneCode}
                             </span>
                           </td>
                           <td className="py-3.5 px-4">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-white font-semibold">
+                              <span className="font-mono ink-primary font-semibold">
                                 {group.activeCount} active
                               </span>
                               {group.disabledCount > 0 && (
-                                <span className="px-1.5 py-0.5 rounded bg-rose-950/60 text-rose-300 text-[10px]">
+                                <span className="px-1.5 py-0.5 rounded badge-danger text-[10px]">
                                   {group.disabledCount} disabled
                                 </span>
                               )}
                               {group.subPrefixes.filter((s) => !s.isServiceable).length > 0 && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 text-[10px]">
+                                <span className="px-1.5 py-0.5 rounded badge-warning text-[10px]">
                                   {group.subPrefixes.filter((s) => !s.isServiceable).map((s) => s.pincode).join(", ")} blocked
                                 </span>
                               )}
@@ -1711,15 +1730,15 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                           </td>
                           <td className="py-3.5 px-4">
                             {!group.isRegionActive ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-950 text-rose-300 border border-rose-800">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold badge-danger">
                                 Paused (Region Blocked)
                               </span>
                             ) : group.coverageMode === "ALLOW_ALL_IN_PREFIX" ? (
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-950 text-amber-300 border border-amber-800">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold badge-warning">
                                 Open Prefix (All {group.prefix2}xxxx)
                               </span>
                             ) : (
-                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold badge-success">
                                 Strict 6-Digit Whitelist
                               </span>
                             )}
@@ -1729,17 +1748,17 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                             onClick={(e) => e.stopPropagation()}
                           >
                             <button
+                              type="button"
                               onClick={() => openRegionDetail(group.prefix2)}
-                              className="px-3 py-1 rounded-lg bg-[#c59b6d] text-[#181715] font-semibold text-[11px] hover:bg-[#d6aa7c]"
+                              className="btn-raised btn-raised-primary px-3 py-1 text-[11px]"
                             >
                               View PINs ({group.exactPins.length}) →
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleToggleRegionPause(group)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
-                                group.isRegionActive
-                                  ? "bg-[#2a2a30] text-rose-400 hover:bg-[#34343c]"
-                                  : "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
+                              className={`btn-raised px-2.5 py-1 text-[11px] ${
+                                group.isRegionActive ? "btn-raised-danger" : "btn-raised-emerald"
                               }`}
                             >
                               {group.isRegionActive ? "Pause Region" : "Resume"}
@@ -1760,25 +1779,26 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
           {activeRegionGroup && (
             <div className="space-y-5">
               {/* Region Header & Controls */}
-              <div className="p-5 rounded-2xl bg-[#24211d] border border-[#464037] space-y-4">
+              <div className="p-5 rounded-2xl surface-card space-y-4">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <button
+                      type="button"
                       onClick={() => setSelectedRegionPrefix(null)}
-                      className="px-3 py-1.5 rounded-xl bg-[#2a2722] border border-[#464037] text-xs font-semibold text-white hover:border-[#c59b6d]"
+                      className="btn-raised btn-raised-neutral px-3 py-1.5 text-xs"
                     >
                       ← All Regions
                     </button>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-[#2a2722] font-mono font-bold text-[#c59b6d] text-xs">
+                        <span className="px-2 py-0.5 rounded badge-warm font-mono font-bold text-xs">
                           {activeRegionGroup.prefix2}xxxx
                         </span>
-                        <h3 className="text-sm font-semibold text-white">
+                        <h3 className="text-sm font-semibold ink-primary">
                           {activeRegionGroup.regionName} ({activeRegionGroup.stateName})
                         </h3>
                       </div>
-                      <p className="text-[11px] text-[#a8a093] mt-0.5">
+                      <p className="text-[11px] ink-secondary mt-0.5">
                         {activeRegionGroup.activeCount} serviceable PINs · {activeRegionGroup.disabledCount} disabled PINs
                       </p>
                     </div>
@@ -1786,6 +1806,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
 
                   <div className="flex flex-wrap items-center gap-2">
                     <button
+                      type="button"
                       onClick={() =>
                         openModalForPin({
                           pincodePrefix: activeRegionGroup.prefix2,
@@ -1795,16 +1816,15 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                           isServiceable: true,
                         })
                       }
-                      className="px-3.5 py-1.5 rounded-xl bg-[#c59b6d] text-[#181715] font-semibold text-xs hover:bg-[#d6aa7c]"
+                      className="btn-raised btn-raised-primary px-3.5 py-1.5 text-xs"
                     >
                       + Add PIN to Region {activeRegionGroup.prefix2}
                     </button>
                     <button
+                      type="button"
                       onClick={() => handleToggleRegionPause(activeRegionGroup)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${
-                        activeRegionGroup.isRegionActive
-                          ? "bg-[#2a2722] border-[#464037] text-rose-400 hover:border-rose-600"
-                          : "bg-emerald-950 border-emerald-700 text-emerald-300"
+                      className={`btn-raised px-3 py-1.5 text-xs ${
+                        activeRegionGroup.isRegionActive ? "btn-raised-danger" : "btn-raised-emerald"
                       }`}
                     >
                       {activeRegionGroup.isRegionActive ? "Pause Entire Region" : "Resume Region"}
@@ -1813,29 +1833,33 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                 </div>
 
                 {/* Region Commercial Zone & Coverage Mode Controls */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-[#38332c] text-xs">
-                  <div className="flex items-center justify-between gap-3 bg-[#16161a] px-3.5 py-2.5 rounded-xl border border-[#38332c]">
-                    <span className="text-[#a8a093]">Default Region Zone:</span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-theme text-xs">
+                  <div className="flex items-center justify-between gap-3 surface-inset px-3.5 py-2.5 rounded-xl">
+                    <label htmlFor="region-default-zone" className="ink-secondary font-medium">Default Region Zone:</label>
                     <select
+                      id="region-default-zone"
+                      name="regionDefaultZone"
                       value={activeRegionGroup.zoneCode}
                       onChange={(e) => handleUpdateRegionPolicy(activeRegionGroup, { zoneCode: e.target.value })}
-                      className="rounded-lg bg-[#2a2722] border border-[#464037] px-2.5 py-1 text-xs text-[#c59b6d] font-semibold focus:outline-none"
+                      className="input-theme rounded-lg px-2.5 py-1 text-xs font-semibold"
                     >
                       {zones.map((z) => (
                         <option key={z.code} value={z.code}>{z.name}</option>
                       ))}
                     </select>
                   </div>
-                  <div className="flex items-center justify-between gap-3 bg-[#16161a] px-3.5 py-2.5 rounded-xl border border-[#38332c]">
-                    <span className="text-[#a8a093]">Unlisted PIN Policy:</span>
+                  <div className="flex items-center justify-between gap-3 surface-inset px-3.5 py-2.5 rounded-xl">
+                    <label htmlFor="region-coverage-policy" className="ink-secondary font-medium">Unlisted PIN Policy:</label>
                     <select
+                      id="region-coverage-policy"
+                      name="regionCoveragePolicy"
                       value={activeRegionGroup.coverageMode}
                       onChange={(e) =>
                         handleUpdateRegionPolicy(activeRegionGroup, {
                           coverageMode: e.target.value as "STRICT_WHITELIST" | "ALLOW_ALL_IN_PREFIX",
                         })
                       }
-                      className="rounded-lg bg-[#2a2722] border border-[#464037] px-2.5 py-1 text-xs text-white font-semibold focus:outline-none"
+                      className="input-theme rounded-lg px-2.5 py-1 text-xs font-semibold"
                     >
                       <option value="STRICT_WHITELIST">Strict 6-Digit Whitelist Only (Recommended)</option>
                       <option value="ALLOW_ALL_IN_PREFIX">Allow All {activeRegionGroup.prefix2}xxxx PINs</option>
@@ -1846,35 +1870,38 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
 
               {/* Sub-Prefix Exceptions inside this Region (3-digit / 4-digit, e.g. 194 Leh) */}
               {activeRegionGroup.subPrefixes.length > 0 && (
-                <div className="p-4 rounded-2xl bg-[#1e1c19] border border-[#38332c] space-y-2">
-                  <h4 className="text-[11px] uppercase tracking-wider font-semibold text-[#c59b6d]">
+                <div className="p-4 rounded-2xl surface-sub border border-theme space-y-2">
+                  <h4 className="text-[11px] uppercase tracking-wider font-semibold ink-accent">
                     Sub-Prefix Exceptions inside {activeRegionGroup.prefix2}xxxx (3–4 Digit Hubs)
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {activeRegionGroup.subPrefixes.map((sp) => (
                       <div
                         key={sp.id}
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#24211d] border border-[#464037] text-xs"
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-xl surface-card text-xs"
                       >
-                        <span className="font-mono font-bold text-white">{sp.pincode}*</span>
-                        <span className="text-[#a8a093]">{sp.city}</span>
+                        <span className="font-mono font-bold ink-primary">{sp.pincode}*</span>
+                        <span className="ink-secondary">{sp.city}</span>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                            sp.isServiceable ? "bg-emerald-950 text-emerald-300" : "bg-rose-950 text-rose-300"
+                            sp.isServiceable ? "badge-success" : "badge-danger"
                           }`}
                         >
                           {sp.isServiceable ? "Active" : "Blocked"}
                         </span>
                         <button
+                          type="button"
                           onClick={() => handleTogglePin(sp)}
-                          className="text-[11px] text-[#c59b6d] hover:underline ml-1"
+                          className="btn-raised btn-raised-neutral px-2 py-0.5 text-[10px] ml-1"
                         >
                           {sp.isServiceable ? "Block" : "Unblock"}
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteRule(sp)}
-                          className="text-[11px] text-[#a8a093] hover:text-rose-400"
+                          className="btn-raised btn-raised-danger px-2 py-0.5 text-[10px]"
                           title="Delete sub-prefix rule"
+                          aria-label={`Delete sub-prefix ${sp.pincode}`}
                         >
                           ✕
                         </button>
@@ -1887,17 +1914,23 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
               {/* Scoped Search & Status Filter */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <input
+                  id="logistics-child-pin-search"
+                  name="regionChildSearch"
+                  aria-label={`Search PIN or locality in Region ${activeRegionGroup.prefix2}`}
                   type="text"
                   placeholder={`Search 6-digit PIN or locality in ${activeRegionGroup.prefix2}xxxx...`}
                   value={regionChildSearch}
                   onChange={(e) => setRegionChildSearch(e.target.value)}
-                  className="rounded-xl border border-[#464037] bg-[#24211d] px-3.5 py-2 text-xs text-white placeholder-[#787165] w-full sm:w-80 focus:border-[#c59b6d] focus:outline-none"
+                  className="input-theme rounded-xl px-3.5 py-2 text-xs w-full sm:w-80"
                 />
                 <div className="flex items-center gap-2">
                   <select
+                    id="logistics-child-pin-status"
+                    name="regionChildStatus"
+                    aria-label="Filter region PINs by serviceability"
                     value={regionChildStatus}
                     onChange={(e) => setRegionChildStatus(e.target.value)}
-                    className="rounded-xl border border-[#464037] bg-[#24211d] px-3 py-2 text-xs text-white focus:outline-none"
+                    className="input-theme rounded-xl px-3 py-2 text-xs"
                   >
                     <option value="ALL">All Status ({activeRegionGroup.exactPins.length})</option>
                     <option value="ACTIVE">Serviceable ({activeRegionGroup.activeCount})</option>
@@ -1907,9 +1940,9 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
               </div>
 
               {/* Scoped 6-Digit PIN Table */}
-              <div className="rounded-2xl border border-[#38332c] bg-[#24211d] overflow-x-auto">
+              <div className="rounded-2xl surface-card overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#1e1c19] border-b border-[#38332c] text-[11px] uppercase tracking-wider text-[#a8a093]">
+                  <thead className="surface-table-head border-b border-theme text-[11px] uppercase tracking-wider ink-secondary">
                     <tr>
                       <th className="py-3 px-4">6-Digit PIN</th>
                       <th className="py-3 px-4">City / Locality</th>
@@ -1919,16 +1952,17 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#38332c]">
+                  <tbody className="divide-y divide-theme">
                     {pagedRegionPins.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="py-10 text-center space-y-3">
-                          <div className="text-[#a8a093]">
+                          <div className="ink-secondary">
                             No 6-digit PINs match{" "}
                             {regionChildSearch ? `"${regionChildSearch}"` : `Region ${activeRegionGroup.prefix2}`}.
                           </div>
                           {/^\d{6}$/.test(regionChildSearch.trim()) && (
                             <button
+                              type="button"
                               onClick={() =>
                                 openModalForPin({
                                   pincodePrefix: regionChildSearch.trim(),
@@ -1938,7 +1972,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                                   isServiceable: true,
                                 })
                               }
-                              className="px-4 py-2 rounded-xl bg-[#c59b6d] text-[#181715] font-semibold text-xs hover:bg-[#d6aa7c]"
+                              className="btn-raised btn-raised-primary px-4 py-2 text-xs"
                             >
                               + Add &amp; Enable PIN {regionChildSearch.trim()} in Region {activeRegionGroup.prefix2}
                             </button>
@@ -1947,20 +1981,23 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                       </tr>
                     ) : (
                       pagedRegionPins.map((pin) => (
-                        <tr key={pin.id} className="hover:bg-[#2a2722]/40 transition-colors">
-                          <td className="py-3 px-4 font-mono font-bold text-white text-sm">{pin.pincode}</td>
-                          <td className="py-3 px-4 text-white">
+                        <tr key={pin.id} className="surface-row-hover transition-colors">
+                          <td className="py-3 px-4 font-mono font-bold ink-primary text-sm">{pin.pincode}</td>
+                          <td className="py-3 px-4 ink-primary">
                             <div>{pin.city}</div>
-                            {pin.locality && <div className="text-[10px] text-[#a8a093]">{pin.locality}</div>}
+                            {pin.locality && <div className="text-[10px] ink-secondary">{pin.locality}</div>}
                             {!pin.isServiceable && pin.unserviceableReason && (
-                              <div className="text-[10px] text-rose-400 truncate max-w-xs">{pin.unserviceableReason}</div>
+                              <div className="text-[10px] ink-danger truncate max-w-xs">{pin.unserviceableReason}</div>
                             )}
                           </td>
                           <td className="py-3 px-4">
                             <select
+                              id={`pin-zone-${pin.id}`}
+                              name={`pinZone-${pin.pincode}`}
+                              aria-label={`Shipping zone for ${pin.pincode}`}
                               value={pin.zoneCode}
                               onChange={(e) => handleChangePinZone(pin, e.target.value)}
-                              className="rounded-lg bg-[#2a2722] border border-[#464037] px-2 py-1 text-[11px] text-[#c59b6d] font-semibold focus:outline-none"
+                              className="input-theme rounded-lg px-2 py-1 text-[11px] font-semibold"
                             >
                               {zones.map((z) => (
                                 <option key={z.code} value={z.code}>{z.code}</option>
@@ -1968,16 +2005,14 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                             </select>
                           </td>
                           <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded bg-[#2a2722] text-[#a8a093] text-[10px] font-mono">
+                            <span className="px-2 py-0.5 rounded badge-neutral text-[10px] font-mono">
                               {pin.source || "URBAN_884"}
                             </span>
                           </td>
                           <td className="py-3 px-4">
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                                pin.isServiceable
-                                  ? "bg-emerald-950 text-emerald-300 border border-emerald-800"
-                                  : "bg-rose-950 text-rose-300 border border-rose-800"
+                                pin.isServiceable ? "badge-success" : "badge-danger"
                               }`}
                             >
                               {pin.isServiceable ? "Serviceable" : "Disabled"}
@@ -1985,16 +2020,16 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                           </td>
                           <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
                             <button
+                              type="button"
                               onClick={() => handleTogglePin(pin)}
-                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
-                                pin.isServiceable
-                                  ? "bg-[#2a2a30] text-rose-400 hover:bg-[#34343c]"
-                                  : "bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900"
+                              className={`btn-raised px-2.5 py-1 text-[11px] ${
+                                pin.isServiceable ? "btn-raised-danger" : "btn-raised-emerald"
                               }`}
                             >
                               {pin.isServiceable ? "Disable" : "Enable"}
                             </button>
                             <button
+                              type="button"
                               onClick={() =>
                                 openModalForPin({
                                   pincodePrefix: pin.pincode,
@@ -2005,14 +2040,16 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                                   unserviceableReason: pin.unserviceableReason || "",
                                 })
                               }
-                              className="px-2.5 py-1 rounded-lg bg-[#2a2722] text-white text-[11px] hover:bg-[#32323a]"
+                              className="btn-raised btn-raised-neutral px-2.5 py-1 text-[11px]"
                             >
                               Edit
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleDeleteRule(pin)}
-                              className="px-2 py-1 rounded-lg bg-[#2a2722] text-[#a8a093] hover:text-rose-400 text-[11px]"
+                              className="btn-raised btn-raised-danger px-2 py-1 text-[11px]"
                               title="Remove PIN from directory"
+                              aria-label={`Delete PIN ${pin.pincode}`}
                             >
                               ✕
                             </button>
@@ -2025,25 +2062,27 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
 
                 {/* Pagination Footer */}
                 {totalPages > 1 && (
-                  <div className="flex items-center justify-between px-4 py-3 bg-[#1e1c19] border-t border-[#38332c] text-xs text-[#a8a093]">
+                  <div className="flex items-center justify-between px-4 py-3 surface-sub border-t border-theme text-xs ink-secondary">
                     <span>
                       Showing {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredRegionExactPins.length)} of {filteredRegionExactPins.length} PINs in Region {activeRegionGroup.prefix2}
                     </span>
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         disabled={page === 1}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        className="px-3 py-1 rounded bg-[#2a2722] text-white disabled:opacity-40"
+                        className="btn-raised btn-raised-neutral px-3 py-1 text-xs disabled:opacity-40"
                       >
                         Prev
                       </button>
-                      <span className="font-mono text-white">
+                      <span className="font-mono ink-primary font-semibold">
                         {page} / {totalPages}
                       </span>
                       <button
+                        type="button"
                         disabled={page === totalPages}
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                        className="px-3 py-1 rounded bg-[#2a2722] text-white disabled:opacity-40"
+                        className="btn-raised btn-raised-neutral px-3 py-1 text-xs disabled:opacity-40"
                       >
                         Next
                       </button>
@@ -2061,30 +2100,35 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
       {/* ================================================================= */}
       {subTab === "SLABS_ZONES" && (
         <div className="space-y-6">
-          {/* Card 1: 12 Approved Slabs Editor */}
-          <div className="p-6 rounded-2xl bg-[#24211d] border border-[#38332c] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#38332c] pb-3">
+          {/* Card 1: 12 Approved Slabs Editor (2x6 on 1280px so 4-5 digit INR amounts never truncate) */}
+          <div className="p-6 rounded-2xl surface-card space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-theme pb-3">
               <div>
-                <h3 className="text-sm font-semibold text-white">Approved 12 Delivery Fee Slabs (DB-Backed)</h3>
-                <p className="text-xs text-[#a8a093]">
-                  Tax-inclusive customer-payable fee ladder (INR). All rate matrix cells and product overrides select exclusively from these 12 slabs.
+                <h3 className="text-sm font-semibold ink-primary">Approved 12 Delivery Fee Slabs (DB-Backed)</h3>
+                <p className="text-xs ink-secondary">
+                  Tax-inclusive customer-payable fee ladder (INR). All rate matrix cells and product zone slabs select exclusively from these 12 slabs.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={handleSaveSlabs}
-                className="px-4 py-2 rounded-xl bg-[#c59b6d] text-[#181715] font-semibold text-xs hover:bg-[#d6aa7c] transition-colors shrink-0"
+                className="btn-raised btn-raised-primary px-4 py-2 text-xs shrink-0"
               >
                 Save 12-Slab Ladder
               </button>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
               {editingSlabs.map((val, idx) => (
                 <div key={idx} className="space-y-1">
-                  <label className="text-[10px] text-[#a8a093] font-mono block">Slab {idx + 1}</label>
+                  <label htmlFor={`fee-slab-${idx + 1}`} className="text-[10px] ink-secondary font-mono font-semibold block">
+                    Slab {idx + 1}
+                  </label>
                   <div className="relative">
-                    <span className="absolute left-2 top-1.5 text-xs text-[#787165]">₹</span>
+                    <span className="absolute left-2.5 top-1.5 text-xs ink-muted pointer-events-none">₹</span>
                     <input
+                      id={`fee-slab-${idx + 1}`}
+                      name={`feeSlab${idx + 1}`}
                       type="number"
                       min={0}
                       value={val}
@@ -2093,7 +2137,7 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                         next[idx] = e.target.value;
                         setEditingSlabs(next);
                       }}
-                      className="w-full rounded-lg border border-[#464037] bg-[#16161a] pl-5 pr-2 py-1.5 text-xs font-mono text-white focus:border-[#c59b6d] focus:outline-none"
+                      className="input-theme w-full rounded-lg pl-6 pr-2 py-1.5 text-xs font-mono"
                     />
                   </div>
                 </div>
@@ -2102,42 +2146,45 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
           </div>
 
           {/* Card 2: Weight/Volumetric Tier x Distance Zone Matrix */}
-          <div className="p-6 rounded-2xl bg-[#24211d] border border-[#38332c] space-y-4">
+          <div className="p-6 rounded-2xl surface-card space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-white">Weight &amp; Volumetric Bracket × Distance Zone Matrix</h3>
-              <p className="text-xs text-[#a8a093]">
-                Adjusting any cell updates delivery pricing across all matching products in `.md` files immediately—no need to edit individual product files.
+              <h3 className="text-sm font-semibold ink-primary">Weight &amp; Volumetric Bracket × Distance Zone Matrix</h3>
+              <p className="text-xs ink-secondary">
+                Adjusting any cell updates delivery pricing across all matching products immediately—no need to edit individual product files.
               </p>
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-[#38332c]">
+            <div className="overflow-x-auto rounded-xl border border-theme">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#1e1c19] border-b border-[#38332c] text-[11px] uppercase tracking-wider text-[#a8a093]">
+                <thead className="surface-table-head border-b border-theme text-[11px] uppercase tracking-wider ink-secondary">
                   <tr>
-                    <th className="py-3 px-4">Weight Bracket &amp; Carrier</th>
+                    <th className="py-3 px-4">Weight Bracket &amp; Transit Tier</th>
                     {zones.map((z) => (
                       <th key={z.code} className="py-3 px-3 text-center">
-                        <div className="text-white">{z.code}</div>
-                        <div className="text-[10px] font-normal normal-case text-[#a8a093]">
+                        <div className="ink-primary font-bold">{z.code}</div>
+                        <div className="text-[10px] font-normal normal-case ink-secondary">
                           {z.estimatedDaysMin}–{z.estimatedDaysMax} days
                         </div>
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#38332c]">
+                <tbody className="divide-y divide-theme">
                   {matrixTiers.map((tier) => (
-                    <tr key={tier.tierCode} className="hover:bg-[#2a2722]/40">
+                    <tr key={tier.tierCode} className="surface-row-hover">
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-white">{tier.tierLabel}</div>
-                        <div className="text-[10px] text-[#a8a093]">{tier.carrierName}</div>
+                        <div className="font-semibold ink-primary">{tier.tierLabel}</div>
+                        <div className="text-[10px] ink-secondary">{tier.carrierName}</div>
                       </td>
                       {zones.map((z) => (
                         <td key={z.code} className="py-3 px-2 text-center">
                           <select
+                            id={`matrix-${tier.tierCode}-${z.code}`}
+                            name={`matrix-${tier.tierCode}-${z.code}`}
+                            aria-label={`Fee slab for ${tier.tierLabel} in ${z.code}`}
                             value={tier.byZone[z.code] ?? 500}
                             onChange={(e) => handleUpdateMatrixCell(tier.tierCode, z.code, Number(e.target.value))}
-                            className="rounded-lg bg-[#16161a] border border-[#464037] px-2.5 py-1.5 text-xs font-mono text-[#c59b6d] font-semibold focus:border-[#c59b6d] focus:outline-none"
+                            className="input-theme rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold"
                           >
                             {feeSlabs.map((slab) => (
                               <option key={slab} value={slab}>
@@ -2155,27 +2202,28 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
           </div>
 
           {/* Card 3: Distance Zone Configuration (Transit Windows) */}
-          <div className="p-6 rounded-2xl bg-[#24211d] border border-[#38332c] space-y-4">
+          <div className="p-6 rounded-2xl surface-card space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-white">5 Commercial Distance Zones (Ex-Delhi NCR Hub)</h3>
-              <p className="text-xs text-[#a8a093]">Configure zone descriptions and estimated transit days shown to customers.</p>
+              <h3 className="text-sm font-semibold ink-primary">5 Commercial Distance Zones (Ex-Delhi NCR Hub)</h3>
+              <p className="text-xs ink-secondary">Configure zone descriptions and estimated transit days shown to customers.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {zones.map((z) => (
-                <div key={z.code} className="p-4 rounded-xl bg-[#16161a] border border-[#38332c] space-y-2 text-xs">
+                <div key={z.code} className="p-4 rounded-xl surface-inset space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-[#c59b6d]">{z.code}</span>
+                    <span className="font-mono font-bold ink-accent">{z.code}</span>
                     <button
+                      type="button"
                       onClick={() => setEditingZone(z)}
-                      className="text-[11px] text-white bg-[#2a2722] px-2.5 py-1 rounded-lg hover:bg-[#32323a]"
+                      className="btn-raised btn-raised-neutral text-[11px] px-2.5 py-1"
                     >
                       Edit Zone
                     </button>
                   </div>
-                  <div className="font-semibold text-white">{z.name}</div>
-                  <p className="text-[11px] text-[#a8a093]">{z.description}</p>
-                  <div className="text-[11px] text-emerald-400 font-mono">
+                  <div className="font-semibold ink-primary">{z.name}</div>
+                  <p className="text-[11px] ink-secondary">{z.description}</p>
+                  <div className="text-[11px] ink-success font-mono font-semibold">
                     Transit: {z.estimatedDaysMin}–{z.estimatedDaysMax} business days
                   </div>
                 </div>
@@ -2191,19 +2239,22 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
       {subTab === "PRODUCT_OVERRIDES" && (
         <div className="space-y-6">
           {/* Live Shipping Fee Previewer */}
-          <div className="p-5 rounded-2xl bg-[#24211d] border border-[#38332c] space-y-4">
+          <div className="p-5 rounded-2xl surface-card space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-white">Authoritative Delivery Fee Previewer</h3>
-                <p className="text-xs text-[#a8a093]">
-                  Test what a customer sees for any product + PIN combination under live DB slabs &amp; overrides.
+                <h3 className="text-sm font-semibold ink-primary">Authoritative Delivery Fee Previewer</h3>
+                <p className="text-xs ink-secondary">
+                  Test what a customer sees for any product + PIN combination under live DB slabs, overrides, and Zone eligibility rules.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <select
+                  id="logistics-calc-product"
+                  name="calcProductId"
+                  aria-label="Select product for fee preview"
                   value={calcProductId}
                   onChange={(e) => setCalcProductId(e.target.value)}
-                  className="rounded-lg border border-[#464037] bg-[#16161a] px-3 py-1.5 text-xs text-white focus:outline-none"
+                  className="input-theme rounded-lg px-3 py-1.5 text-xs"
                 >
                   {products.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -2212,16 +2263,20 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                   ))}
                 </select>
                 <input
+                  id="logistics-calc-pin"
+                  name="calcPin"
+                  aria-label="Destination 6-digit PIN code"
                   type="text"
                   maxLength={6}
                   value={calcPin}
                   onChange={(e) => setCalcPin(e.target.value.replace(/\D/g, ""))}
                   placeholder="PIN (e.g. 560001)"
-                  className="rounded-lg border border-[#464037] bg-[#16161a] px-3 py-1.5 text-xs font-mono text-white w-28"
+                  className="input-theme rounded-lg px-3 py-1.5 text-xs font-mono w-32"
                 />
                 <button
+                  type="button"
                   onClick={handleCalculatePreview}
-                  className="px-4 py-1.5 rounded-lg bg-[#c59b6d] text-[#181715] font-semibold text-xs hover:bg-[#d6aa7c]"
+                  className="btn-raised btn-raised-primary px-4 py-1.5 text-xs"
                 >
                   Calculate
                 </button>
@@ -2229,31 +2284,31 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
             </div>
 
             {calcResult && (
-              <div className="p-4 rounded-xl bg-[#16161a] border border-[#38332c] grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+              <div className="p-4 rounded-xl surface-inset grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                 <div>
-                  <span className="text-[10px] uppercase text-[#a8a093] block">Destination</span>
-                  <span className="font-semibold text-white">
+                  <span className="text-[10px] uppercase ink-secondary block">Destination</span>
+                  <span className="font-semibold ink-primary">
                     {calcResult.pincodeResult.city}, {calcResult.pincodeResult.state}
                   </span>
-                  <span className="text-[10px] text-[#c59b6d] block">{calcResult.pincodeResult.zoneCode}</span>
+                  <span className="text-[10px] ink-accent block font-semibold">{calcResult.pincodeResult.zoneCode}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-[#a8a093] block">Billable Weight</span>
-                  <span className="font-semibold text-white font-mono">
+                  <span className="text-[10px] uppercase ink-secondary block">Billable Weight</span>
+                  <span className="font-semibold ink-primary font-mono">
                     {calcResult.billableWeightKg} kg
                   </span>
-                  <span className="text-[10px] text-[#a8a093] block">
+                  <span className="text-[10px] ink-secondary block">
                     (Actual: {calcResult.actualWeightKg} kg / Vol: {calcResult.volumetricWeightKg} kg)
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-[#a8a093] block">Rule Source</span>
-                  <span className="font-semibold text-amber-300">{calcResult.ruleSource}</span>
-                  <span className="text-[10px] text-[#a8a093] block">{calcResult.carrierName}</span>
+                  <span className="text-[10px] uppercase ink-secondary block">Rule Source</span>
+                  <span className="font-semibold ink-warning">{calcResult.ruleSource}</span>
+                  <span className="text-[10px] ink-secondary block">{calcResult.carrierName}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase text-[#a8a093] block">Customer Fee (Tax Incl.)</span>
-                  <span className="font-bold text-lg text-emerald-400 font-mono">
+                  <span className="text-[10px] uppercase ink-secondary block">Customer Fee (Tax Incl.)</span>
+                  <span className="font-bold text-lg ink-success font-mono">
                     ₹{calcResult.totalDeliveryFeeRupees.toLocaleString("en-IN")}
                   </span>
                 </div>
@@ -2261,57 +2316,66 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
             )}
           </div>
 
-          {/* Product-by-Zone Override Table */}
-          <div className="rounded-2xl border border-[#38332c] bg-[#24211d] overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#1e1c19] border-b border-[#38332c] text-[11px] uppercase tracking-wider text-[#a8a093]">
-                <tr>
-                  <th className="py-3 px-4">Product (from .md)</th>
-                  <th className="py-3 px-3">Specs</th>
-                  {zones.map((z) => (
-                    <th key={z.code} className="py-3 px-3 text-center">{z.code}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#38332c]">
-                {products.map((prod) => (
-                  <tr key={prod.id} className="hover:bg-[#2a2722]/40">
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-white">{prod.title}</div>
-                      <div className="text-[10px] font-mono text-[#a8a093]">{prod.sku}</div>
-                    </td>
-                    <td className="py-3.5 px-3 text-[11px] font-mono text-[#a8a093]">
-                      {(prod.weightGrams / 1000).toFixed(2)} kg
-                    </td>
-                    {zones.map((z) => {
-                      const ov = productOverrides.find(
-                        (o) => o.productId === prod.id && o.shippingZoneCode === z.code
-                      );
-                      return (
-                        <td key={z.code} className="py-3 px-2 text-center">
-                          <select
-                            value={ov ? String(ov.feeSlabRupees) : "AUTO"}
-                            onChange={(e) => handleSetProductOverride(prod.id, z.code, e.target.value)}
-                            className={`rounded-lg border px-2 py-1 text-xs font-mono focus:outline-none ${
-                              ov
-                                ? "bg-amber-950/60 border-amber-700 text-amber-200 font-semibold"
-                                : "bg-[#16161a] border-[#464037] text-[#a8a093]"
-                            }`}
-                          >
-                            <option value="AUTO">Auto (Matrix)</option>
-                            {feeSlabs.map((slab) => (
-                              <option key={slab} value={String(slab)}>
-                                ₹{slab.toLocaleString("en-IN")}
-                              </option>
-                            ))}
-                          </select>
-                        </td>
-                      );
-                    })}
+          {/* Product-by-Zone Custom Fee Slab Overrides Table */}
+          <div className="rounded-2xl surface-card overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-theme surface-sub">
+              <h3 className="text-sm font-semibold ink-primary">Custom Zone Fee Slabs (Edition × Shipping Zone)</h3>
+              <p className="text-[11px] ink-secondary mt-0.5">
+                Override default weight/volumetric pricing per destination zone. To restrict which zones may order a piece at checkout, configure Zone Governance in Catalogue → Review Specs.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="surface-table-head border-b border-theme text-[11px] uppercase tracking-wider ink-secondary">
+                  <tr>
+                    <th className="py-3 px-4">Product (from .md)</th>
+                    <th className="py-3 px-3">Specs</th>
+                    {zones.map((z) => (
+                      <th key={z.code} className="py-3 px-3 text-center">{z.code}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-theme">
+                  {products.map((prod) => (
+                    <tr key={prod.id} className="surface-row-hover">
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold ink-primary">{prod.title}</div>
+                        <div className="text-[10px] font-mono ink-secondary">{prod.sku}</div>
+                      </td>
+                      <td className="py-3.5 px-3 text-[11px] font-mono ink-secondary">
+                        {(prod.weightGrams / 1000).toFixed(2)} kg
+                      </td>
+                      {zones.map((z) => {
+                        const ov = productOverrides.find(
+                          (o) => o.productId === prod.id && o.shippingZoneCode === z.code
+                        );
+                        return (
+                          <td key={z.code} className="py-3 px-2 text-center">
+                            <select
+                              id={`override-${prod.id}-${z.code}`}
+                              name={`override-${prod.id}-${z.code}`}
+                              aria-label={`Custom delivery fee slab for ${prod.title} in ${z.code}`}
+                              value={ov ? String(ov.feeSlabRupees) : "AUTO"}
+                              onChange={(e) => handleSetProductOverride(prod.id, z.code, e.target.value)}
+                              className={`input-theme rounded-lg px-2 py-1 text-xs font-mono ${
+                                ov ? "badge-warm font-bold" : ""
+                              }`}
+                            >
+                              <option value="AUTO">Auto (Matrix)</option>
+                              {feeSlabs.map((slab) => (
+                                <option key={slab} value={String(slab)}>
+                                  ₹{slab.toLocaleString("en-IN")}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -2320,193 +2384,207 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
       {/* MODAL: ADD / EDIT HIERARCHICAL PIN RULE                           */}
       {/* ================================================================= */}
       {showRuleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form
-            onSubmit={handleSavePinRule}
-            className="w-full max-w-md rounded-2xl bg-[#24211d] border border-[#464037] p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-[#38332c] pb-3">
-              <h3 className="text-sm font-semibold text-white">Configure PIN or Prefix Rule</h3>
+        <ModalFrame
+          title="Configure PIN or Prefix Rule"
+          subtitle="Hierarchical 2/3/4/6-digit postal rule stored in PostgreSQL"
+          maxWidthClass="max-w-md"
+          onClose={() => setShowRuleModal(false)}
+          footer={
+            <>
               <button
                 type="button"
                 onClick={() => setShowRuleModal(false)}
-                className="text-xs text-[#a8a093] hover:text-white"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="text-[#a8a093] block mb-1">
-                  PIN Code or Region Prefix (2, 3, 4, or 6 digits)
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  value={ruleForm.pincodePrefix}
-                  onChange={(e) => setRuleForm((p) => ({ ...p, pincodePrefix: e.target.value.replace(/\D/g, "") }))}
-                  placeholder="e.g. 11 (Delhi), 110 (Core), or 110043 (Exact)"
-                  className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white font-mono focus:border-[#c59b6d] focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[#a8a093] block mb-1">City / Hub Label</label>
-                  <input
-                    type="text"
-                    required
-                    value={ruleForm.cityLabel}
-                    onChange={(e) => setRuleForm((p) => ({ ...p, cityLabel: e.target.value }))}
-                    placeholder="e.g. South Delhi"
-                    className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white focus:border-[#c59b6d] focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[#a8a093] block mb-1">State / UT</label>
-                  <input
-                    type="text"
-                    required
-                    value={ruleForm.stateName}
-                    onChange={(e) => setRuleForm((p) => ({ ...p, stateName: e.target.value }))}
-                    placeholder="e.g. Delhi"
-                    className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white focus:border-[#c59b6d] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-[#a8a093] block mb-1">Assigned Commercial Zone</label>
-                <select
-                  value={ruleForm.zoneCode}
-                  onChange={(e) => setRuleForm((p) => ({ ...p, zoneCode: e.target.value }))}
-                  className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white focus:border-[#c59b6d] focus:outline-none"
-                >
-                  {zones.map((z) => (
-                    <option key={z.code} value={z.code}>{z.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-white font-medium">Serviceability Status</span>
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={ruleForm.isServiceable}
-                    onChange={(e) => setRuleForm((p) => ({ ...p, isServiceable: e.target.checked }))}
-                    className="accent-[#c59b6d]"
-                  />
-                  <span className={ruleForm.isServiceable ? "text-emerald-400 font-semibold" : "text-rose-400 font-semibold"}>
-                    {ruleForm.isServiceable ? "Serviceable (Active)" : "Suspended (Blocked)"}
-                  </span>
-                </label>
-              </div>
-
-              {!ruleForm.isServiceable && (
-                <div>
-                  <label className="text-[#a8a093] block mb-1">Custom Notice to Customer</label>
-                  <input
-                    type="text"
-                    value={ruleForm.unserviceableReason}
-                    onChange={(e) => setRuleForm((p) => ({ ...p, unserviceableReason: e.target.value }))}
-                    placeholder="e.g. Fragile pallet route temporarily paused."
-                    className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white focus:border-[#c59b6d] focus:outline-none"
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#38332c]">
-              <button
-                type="button"
-                onClick={() => setShowRuleModal(false)}
-                className="px-4 py-2 rounded-xl bg-[#2a2722] text-xs text-white hover:bg-[#32323a]"
+                className="btn-raised btn-raised-neutral px-4 py-2 text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-[#c59b6d] text-[#181715] font-semibold text-xs hover:bg-[#d6aa7c]"
+                form="logistics-pin-rule-form"
+                className="btn-raised btn-raised-primary px-4 py-2 text-xs"
               >
                 Save PIN Rule
               </button>
+            </>
+          }
+        >
+          <form id="logistics-pin-rule-form" onSubmit={handleSavePinRule} className="space-y-3 text-xs">
+            <div>
+              <label htmlFor="pin-rule-prefix" className="ink-secondary font-medium block mb-1">
+                PIN Code or Region Prefix (2, 3, 4, or 6 digits)
+              </label>
+              <input
+                id="pin-rule-prefix"
+                name="pincodePrefix"
+                type="text"
+                required
+                maxLength={6}
+                value={ruleForm.pincodePrefix}
+                onChange={(e) => setRuleForm((p) => ({ ...p, pincodePrefix: e.target.value.replace(/\D/g, "") }))}
+                placeholder="e.g. 11 (Delhi), 110 (Core), or 110043 (Exact)"
+                className="input-theme w-full rounded-xl px-3 py-2 font-mono"
+              />
             </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="pin-rule-city" className="ink-secondary font-medium block mb-1">City / Hub Label</label>
+                <input
+                  id="pin-rule-city"
+                  name="cityLabel"
+                  type="text"
+                  required
+                  value={ruleForm.cityLabel}
+                  onChange={(e) => setRuleForm((p) => ({ ...p, cityLabel: e.target.value }))}
+                  placeholder="e.g. South Delhi"
+                  className="input-theme w-full rounded-xl px-3 py-2"
+                />
+              </div>
+              <div>
+                <label htmlFor="pin-rule-state" className="ink-secondary font-medium block mb-1">State / UT</label>
+                <input
+                  id="pin-rule-state"
+                  name="stateName"
+                  type="text"
+                  required
+                  value={ruleForm.stateName}
+                  onChange={(e) => setRuleForm((p) => ({ ...p, stateName: e.target.value }))}
+                  placeholder="e.g. Delhi"
+                  className="input-theme w-full rounded-xl px-3 py-2"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="pin-rule-zone" className="ink-secondary font-medium block mb-1">Assigned Commercial Zone</label>
+              <select
+                id="pin-rule-zone"
+                name="zoneCode"
+                value={ruleForm.zoneCode}
+                onChange={(e) => setRuleForm((p) => ({ ...p, zoneCode: e.target.value }))}
+                className="input-theme w-full rounded-xl px-3 py-2"
+              >
+                {zones.map((z) => (
+                  <option key={z.code} value={z.code}>{z.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <span className="ink-primary font-medium">Serviceability Status</span>
+              <label htmlFor="pin-rule-serviceable" className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  id="pin-rule-serviceable"
+                  name="isServiceable"
+                  type="checkbox"
+                  checked={ruleForm.isServiceable}
+                  onChange={(e) => setRuleForm((p) => ({ ...p, isServiceable: e.target.checked }))}
+                  className="h-4 w-4 rounded border-theme"
+                />
+                <span className={ruleForm.isServiceable ? "ink-success font-semibold" : "ink-danger font-semibold"}>
+                  {ruleForm.isServiceable ? "Serviceable (Active)" : "Suspended (Blocked)"}
+                </span>
+              </label>
+            </div>
+
+            {!ruleForm.isServiceable && (
+              <div>
+                <label htmlFor="pin-rule-notice" className="ink-secondary font-medium block mb-1">Custom Notice to Customer</label>
+                <input
+                  id="pin-rule-notice"
+                  name="unserviceableReason"
+                  type="text"
+                  value={ruleForm.unserviceableReason}
+                  onChange={(e) => setRuleForm((p) => ({ ...p, unserviceableReason: e.target.value }))}
+                  placeholder="e.g. Fragile pallet route temporarily paused."
+                  className="input-theme w-full rounded-xl px-3 py-2"
+                />
+              </div>
+            )}
           </form>
-        </div>
+        </ModalFrame>
       )}
 
       {/* ================================================================= */}
       {/* MODAL: EDIT SHIPPING ZONE                                         */}
       {/* ================================================================= */}
       {editingZone && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form
-            onSubmit={handleSaveZone}
-            className="w-full max-w-md rounded-2xl bg-[#24211d] border border-[#464037] p-6 space-y-4 shadow-2xl text-xs"
-          >
-            <div className="flex items-center justify-between border-b border-[#38332c] pb-3">
-              <h3 className="text-sm font-semibold text-white">Edit Shipping Zone: {editingZone.code}</h3>
-              <button type="button" onClick={() => setEditingZone(null)} className="text-[#a8a093]">✕</button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-[#a8a093] block mb-1">Zone Display Name</label>
-                <input
-                  type="text"
-                  required
-                  value={editingZone.name}
-                  onChange={(e) => setEditingZone({ ...editingZone, name: e.target.value })}
-                  className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[#a8a093] block mb-1">Coverage Description</label>
-                <textarea
-                  rows={2}
-                  required
-                  value={editingZone.description}
-                  onChange={(e) => setEditingZone({ ...editingZone, description: e.target.value })}
-                  className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[#a8a093] block mb-1">Min Transit Days</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={editingZone.estimatedDaysMin}
-                    onChange={(e) => setEditingZone({ ...editingZone, estimatedDaysMin: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-[#a8a093] block mb-1">Max Transit Days</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={editingZone.estimatedDaysMax}
-                    onChange={(e) => setEditingZone({ ...editingZone, estimatedDaysMax: Number(e.target.value) })}
-                    className="w-full rounded-xl border border-[#464037] bg-[#16161a] px-3 py-2 text-white font-mono"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#38332c]">
-              <button type="button" onClick={() => setEditingZone(null)} className="px-4 py-2 rounded-xl bg-[#2a2722] text-white">
+        <ModalFrame
+          title={`Edit Shipping Zone: ${editingZone.code}`}
+          maxWidthClass="max-w-md"
+          onClose={() => setEditingZone(null)}
+          footer={
+            <>
+              <button
+                type="button"
+                onClick={() => setEditingZone(null)}
+                className="btn-raised btn-raised-neutral px-4 py-2 text-xs"
+              >
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-[#c59b6d] text-[#181715] font-semibold">
+              <button
+                type="submit"
+                form="logistics-zone-edit-form"
+                className="btn-raised btn-raised-primary px-4 py-2 text-xs"
+              >
                 Save Zone
               </button>
+            </>
+          }
+        >
+          <form id="logistics-zone-edit-form" onSubmit={handleSaveZone} className="space-y-3 text-xs">
+            <div>
+              <label htmlFor="edit-zone-name" className="ink-secondary font-medium block mb-1">Zone Display Name</label>
+              <input
+                id="edit-zone-name"
+                name="zoneName"
+                type="text"
+                required
+                value={editingZone.name}
+                onChange={(e) => setEditingZone({ ...editingZone, name: e.target.value })}
+                className="input-theme w-full rounded-xl px-3 py-2"
+              />
+            </div>
+            <div>
+              <label htmlFor="edit-zone-desc" className="ink-secondary font-medium block mb-1">Coverage Description</label>
+              <textarea
+                id="edit-zone-desc"
+                name="zoneDescription"
+                rows={2}
+                required
+                value={editingZone.description}
+                onChange={(e) => setEditingZone({ ...editingZone, description: e.target.value })}
+                className="input-theme w-full rounded-xl px-3 py-2"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="edit-zone-min" className="ink-secondary font-medium block mb-1">Min Transit Days</label>
+                <input
+                  id="edit-zone-min"
+                  name="estimatedDaysMin"
+                  type="number"
+                  min={1}
+                  value={editingZone.estimatedDaysMin}
+                  onChange={(e) => setEditingZone({ ...editingZone, estimatedDaysMin: Number(e.target.value) })}
+                  className="input-theme w-full rounded-xl px-3 py-2 font-mono"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-zone-max" className="ink-secondary font-medium block mb-1">Max Transit Days</label>
+                <input
+                  id="edit-zone-max"
+                  name="estimatedDaysMax"
+                  type="number"
+                  min={1}
+                  value={editingZone.estimatedDaysMax}
+                  onChange={(e) => setEditingZone({ ...editingZone, estimatedDaysMax: Number(e.target.value) })}
+                  className="input-theme w-full rounded-xl px-3 py-2 font-mono"
+                />
+              </div>
             </div>
           </form>
-        </div>
+        </ModalFrame>
       )}
     </div>
   );

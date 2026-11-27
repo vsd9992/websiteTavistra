@@ -270,20 +270,35 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Studio Maintenance Mode Server Gate (CHK-09)
+    // 1. Studio Maintenance Mode Server Gate (CHK-09) with Admin Bypass Token verification
     const maintenanceSetting = await prisma.systemSetting.findUnique({
       where: { key: "MAINTENANCE_MODE" },
     });
     if (maintenanceSetting?.value === "true") {
-      return NextResponse.json(
-        {
-          success: false,
-          code: "MAINTENANCE_MODE",
-          error:
-            "Our checkout is temporarily paused for routine studio system maintenance.",
-        },
-        { status: 503 }
-      );
+      const providedToken =
+        req.headers.get("x-tavistra-preview-token") ||
+        req.nextUrl.searchParams.get("preview_token") ||
+        "";
+      let bypassAllowed = false;
+      if (providedToken.trim()) {
+        const storedToken = await prisma.systemSetting.findUnique({
+          where: { key: "MAINTENANCE_BYPASS_TOKEN" },
+        });
+        if (storedToken?.value && storedToken.value === providedToken.trim()) {
+          bypassAllowed = true;
+        }
+      }
+      if (!bypassAllowed) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "MAINTENANCE_MODE",
+            error:
+              "Our checkout is temporarily paused for routine studio system maintenance.",
+          },
+          { status: 503 }
+        );
+      }
     }
 
     const body = await req.json();

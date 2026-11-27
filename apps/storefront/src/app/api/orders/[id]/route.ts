@@ -325,6 +325,64 @@ export async function PATCH(
       });
     }
 
+    // 3b. Authorize for Crating & Courier Dispatch (STRICT 100% PAYMENT GATE)
+    if (action === "AUTHORIZE_DISPATCH") {
+      if (order.status === OrderStatus.CANCELLED || order.status === OrderStatus.REFUNDED) {
+        return NextResponse.json(
+          { error: "ORDER_CANCELLED", message: "Cancelled orders cannot be authorized for dispatch." },
+          { status: 400 }
+        );
+      }
+
+      const balanceDue = Number(order.balanceAmount);
+      if (balanceDue > 0) {
+        return NextResponse.json(
+          {
+            error: "DISPATCH_BLOCKED",
+            message: `Blocked: Cannot authorize dispatch until 100% balance (₹${balanceDue.toLocaleString("en-IN")}) is verified.`,
+            balanceDue,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (order.status === OrderStatus.DISPATCHED || order.status === OrderStatus.DELIVERED) {
+        return NextResponse.json(
+          { error: "ALREADY_DISPATCHED", message: "Order is already dispatched or delivered." },
+          { status: 409 }
+        );
+      }
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const resOrder = await tx.order.update({
+          where: { id: order.id },
+          data: {
+            status: OrderStatus.AWAITING_DISPATCH,
+            productionCompletedAt: order.productionCompletedAt || new Date(),
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            action: "STAGE_GATE_PASS_DISPATCH",
+            entityType: "Order",
+            entityId: order.orderNumber,
+            payloadJson: JSON.stringify({
+              staff: actorName,
+              previousStatus: order.status,
+              newStatus: OrderStatus.AWAITING_DISPATCH,
+            }),
+          },
+        });
+        return resOrder;
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Consignment ${order.orderNumber} authorized for crating & courier AWB generation.`,
+        order: { ...updated, ...deriveOrderStatusPresentation(updated) },
+      });
+    }
+
     // 4. Mark Consignment Delivered
     if (action === "MARK_DELIVERED") {
       if (order.status !== OrderStatus.DISPATCHED) {
