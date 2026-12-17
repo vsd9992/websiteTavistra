@@ -688,11 +688,11 @@ export default function App() {
     const activeGraceOrders = orders.filter(
       (o) =>
         o.mode === "MADE_TO_ORDER" &&
-        o.isGraceActive &&
-        o.graceDaysRemaining !== undefined &&
+        (o.isGraceActive ?? (o.graceDaysRemaining ?? 0) > 0) &&
         o.status !== "CANCELLED" &&
         o.status !== "REFUNDED"
     );
+    const activeGraceHoldsCount = activeGraceOrders.length;
     const minGraceDays =
       activeGraceOrders.length > 0
         ? Math.min(...activeGraceOrders.map((o) => o.graceDaysRemaining ?? 0))
@@ -706,6 +706,7 @@ export default function App() {
       cancelledOrdersCount: cancelledOrders.length,
       activeOrdersCount: activeOrders.length,
       mtoGraceCount,
+      activeGraceHoldsCount,
       readyStockCratingCount,
       inProductionCount,
       openTicketsCount,
@@ -4456,10 +4457,10 @@ export default function App() {
         {/* Top Staff Operational Bar */}
         <header className="sticky top-0 z-30 surface-header backdrop-blur-md px-6 h-16 flex items-center justify-between gap-4">
           {/* Active Section & Breadcrumb */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="text-xs ink-secondary whitespace-nowrap truncate">
-              <span>{currentTabMeta.group}</span>
-              <span className="mx-2 ink-muted">/</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="text-xs ink-secondary whitespace-nowrap">
+              <span className="hidden 2xl:inline">{currentTabMeta.group}</span>
+              <span className="hidden 2xl:inline mx-1.5 ink-muted">/</span>
               <span className="font-bold ink-primary">{currentTabMeta.label}</span>
             </div>
             {currentTabMeta.badge !== undefined && currentTabMeta.badge > 0 && (
@@ -4470,11 +4471,11 @@ export default function App() {
           </div>
 
           {/* User Account & Role Switcher + Sync Pill */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <ThemeSwitcher />
 
             {/* Sync Telemetry Container & Action Button */}
-            <div className="surface-sub border border-theme rounded-xl px-3 py-1 flex items-center gap-2 text-xs shrink-0">
+            <div className="surface-sub border border-theme rounded-xl px-2.5 py-1 flex items-center gap-1.5 text-xs shrink-0">
               <span
                 className={`h-2 w-2 rounded-full shrink-0 ${
                   backendStatus === "connected"
@@ -4486,7 +4487,7 @@ export default function App() {
               />
               <span className="text-[11px] ink-secondary hidden xl:inline font-semibold whitespace-nowrap">
                 {backendStatus === "connected"
-                  ? "PostgreSQL Synced"
+                  ? "Synced"
                   : backendStatus === "connecting"
                   ? "Syncing..."
                   : "Offline"}
@@ -4505,7 +4506,7 @@ export default function App() {
             </div>
 
             {/* Staff User Switcher */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-theme">
+            <div className="flex items-center gap-2 pl-2.5 border-l border-theme">
               <div className="text-right">
                 <select
                   id="header-staff-select"
@@ -4513,7 +4514,7 @@ export default function App() {
                   aria-label="Active staff identity"
                   value={currentStaff.id}
                   onChange={(e) => handleStaffChange(e.target.value)}
-                  className="input-theme rounded-xl px-2.5 py-1 text-xs font-semibold cursor-pointer"
+                  className="input-theme max-w-[210px] rounded-xl px-2.5 py-1 text-xs font-semibold cursor-pointer"
                 >
                   {staffDirectory.map((user) => (
                     <option key={user.id} value={user.id}>
@@ -5763,7 +5764,7 @@ export default function App() {
                               <div key={o.id} className="p-2.5 rounded-lg surface-sub border border-theme text-xs flex justify-between items-center">
                                 <div>
                                   <span className="font-mono font-bold ink-primary">{o.orderNumber}</span>
-                                  <p className="text-[10px] ink-secondary">{o.carrierName || "Delhivery"} · {o.awbNumber}</p>
+                                  <p className="text-[10px] ink-secondary">{o.carrierName || "Assigned Courier"} · {o.awbNumber}</p>
                                 </div>
                                 <span className="text-[10px] font-semibold ink-success">AWB Active</span>
                               </div>
@@ -6004,12 +6005,12 @@ export default function App() {
                   End-to-end studio consignment ledger, craftsmanship milestone gating, balance collection, and direct workshop release controls.
                 </p>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 shrink-0">
                 {canCreateQuote && (
                   <button
                     type="button"
                     onClick={() => setIsProposalModalOpen(true)}
-                    className="px-3 py-1.5 rounded-lg surface-sub ink-secondary border border-theme text-xs font-semibold transition-colors flex items-center gap-1.5"
+                    className="btn-raised btn-raised-sand px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <span>+</span>
                     <span>New Custom Quote</span>
@@ -6019,7 +6020,7 @@ export default function App() {
                   type="button"
                   onClick={handleManualSync}
                   title="Refresh order telemetry immediately"
-                  className="btn-raised btn-raised-neutral px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
+                  className="btn-raised btn-raised-neutral px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <span>↻</span>
                   <span>Sync ({syncCountdown}s)</span>
@@ -6067,13 +6068,15 @@ export default function App() {
                   <span className="ink-accent opacity-0 group-hover:opacity-100 transition-opacity">Filter →</span>
                 </div>
                 <p className="text-2xl font-bold ink-accent font-mono">
-                  {stats.mtoGraceCount} Active Holds
+                  {stats.activeGraceHoldsCount} Active Holds
                 </p>
                 <p className="text-[11px] ink-secondary">
                   {stats.minGraceDays !== null
                     ? stats.minGraceDays === 0
                       ? "Day 8 reached · Machining release ready"
                       : `${stats.minGraceDays} day(s) until workshop machining`
+                    : stats.mtoGraceCount > 0
+                    ? `${stats.mtoGraceCount} Day 8 unlocked · Ready for workshop`
                     : "No active grace holds"}
                 </p>
               </div>
@@ -6365,7 +6368,7 @@ export default function App() {
                       </span>
                     </div>
                     <p className="text-[11px] ink-secondary leading-relaxed">
-                      All shipments are routed through Blue Dart and Safeexpress with mandatory transit insurance and automated tracking on /track.
+                    All shipments are dispatched via insured fragile freight &amp; white-glove courier transport with mandatory transit insurance and live tracking on /track.
                     </p>
                   </div>
                 </div>
@@ -6424,7 +6427,7 @@ export default function App() {
                 <span className="text-[10px] uppercase tracking-wider ink-secondary mr-1">Status:</span>
                 {[
                   { id: "ALL", label: `All (${orders.length})` },
-                  { id: "CONFIRMED", label: `Grace Hold (${stats.mtoGraceCount})` },
+                  { id: "CONFIRMED", label: `Confirmed / Grace Hold (${orders.filter((o) => o.status === "CONFIRMED" || o.status === "GRACE_PERIOD_ACTIVE").length})` },
                   { id: "IN_PRODUCTION", label: `In Crafting (${stats.inProductionCount})` },
                   { id: "PRODUCTION_COMPLETED", label: `QC Completed (${orders.filter((o) => o.status === "PRODUCTION_COMPLETED").length})` },
                   { id: "AWAITING_DISPATCH", label: `Ready for AWB (${orders.filter((o) => o.status === "AWAITING_DISPATCH").length})` },
@@ -12784,11 +12787,11 @@ export default function App() {
                     )}
 
                     {currentDisplayImage && (
-                      <div className="absolute bottom-3 left-3 bg-[#040B1A]/80 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] ink-primary flex items-center gap-2 font-mono">
+                      <div className="absolute bottom-3 left-3 bg-[#040B1A]/85 backdrop-blur-md px-2.5 py-1 rounded-md text-[10px] text-[#F4EFE6] flex items-center gap-2 font-mono shadow-md">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                         <span className="truncate max-w-xs">{currentDisplayImage.split("/").pop()}</span>
                         {selectedVariant && (
-                          <span className="ink-accent font-sans font-medium">· {selectedVariant.title}</span>
+                          <span className="text-[#E3C39D] font-sans font-medium">· {selectedVariant.title}</span>
                         )}
                       </div>
                     )}
@@ -14382,7 +14385,7 @@ export default function App() {
                               const next = parseQcImagesList(qcImageInput).filter((_, i) => i !== idx);
                               setQcImageInput(next.join("\n"));
                             }}
-                            className="absolute top-1 right-1 rounded bg-[#040B1A]/80 px-1.5 py-0.5 text-[10px] ink-primary opacity-90 hover:opacity-100"
+                            className="absolute top-1 right-1 rounded bg-[#040B1A]/85 px-1.5 py-0.5 text-[10px] text-[#F4EFE6] opacity-90 hover:opacity-100"
                             title="Remove photo"
                           >
                             ✕
