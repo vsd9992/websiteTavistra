@@ -137,4 +137,4 @@ This created undesired, disruptive navigation away from the staff member's worki
 1. All inspected modals stack cleanly without backdrop glitches or layout shifts.
 2. Closing child inspection modals restores exact prior scroll position and parent modal state.
 3. Zero TypeScript or Vite/Next.js bundling errors (`pnpm --filter admin build` and `pnpm --filter storefront build`).
-4. Live verification pending/executed on `devMachine` (`192.168.1.100:3002` Admin and `:3001` Storefront) in Light & Dark modes.
+4. Live verified on `devMachine` (`192.168.1.100:3002` Admin and `:3001` Storefront at `1280×850`) in both Light (Daylight Linen) & Dark (Nocturne Navy) modes: 0 Admin console errors, 0 failed Admin API requests, 0 DevTools form accessibility issues, WCAG AA contrast across buttons/headings/charts, legible India Map SVG nodes, working Cancel/Refund/Delivery Slip/Governance/RBAC/Audit workflows.
