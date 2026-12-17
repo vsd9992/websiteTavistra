@@ -317,6 +317,8 @@ export function TeamRbacPanel({
                     <td className="py-3.5 px-4">
                       {canEditTeam ? (
                         <select
+                          id={`staff-role-${staff.id}`}
+                          name={`staffRole_${staff.id}`}
                           aria-label={`Assign role for ${staff.name}`}
                           value={staff.role}
                           disabled={isSaving}

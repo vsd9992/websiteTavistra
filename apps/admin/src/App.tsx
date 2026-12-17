@@ -4899,7 +4899,10 @@ export default function App() {
                       {stats.inProductionCount} in Machining/QC
                     </p>
                     <p className="text-[11px] ink-warning">
-                      {stats.mtoGraceCount} active 7-day grace holds
+                      {stats.activeGraceHoldsCount} active 7-day grace holds
+                      {stats.mtoGraceCount > stats.activeGraceHoldsCount
+                        ? ` · ${stats.mtoGraceCount - stats.activeGraceHoldsCount} Day 8 unlocked`
+                        : ""}
                     </p>
                   </div>
                 ) : (
@@ -4948,10 +4951,14 @@ export default function App() {
                       <span className="ink-accent opacity-0 group-hover:opacity-100 transition-opacity">Grace Queue →</span>
                     </div>
                     <p className="text-2xl font-bold ink-warning transition-colors">
-                      {stats.mtoGraceCount} Active Holds
+                      {stats.activeGraceHoldsCount} Active Holds
                     </p>
                     <p className="text-[11px] ink-secondary">
-                      Earliest: {stats.minGraceDays !== null ? (stats.minGraceDays === 0 ? "Release Ready Today" : `${stats.minGraceDays}d remaining`) : "None"} · Day 8 Machining
+                      {stats.minGraceDays !== null
+                        ? `Earliest: ${stats.minGraceDays === 0 ? "Release Ready Today" : `${stats.minGraceDays}d remaining`} · Day 8 Machining`
+                        : stats.mtoGraceCount > 0
+                        ? `${stats.mtoGraceCount} Day 8 unlocked · Ready for workshop`
+                        : "None in grace · All Day 8 unlocked"}
                     </p>
                   </div>
                 ) : canViewProposals ? (
@@ -5643,7 +5650,7 @@ export default function App() {
                           </p>
                         </div>
                         <span className="text-[10px] font-bold px-2 py-0.5 rounded badge-warning">
-                          {stats.mtoGraceCount} Active
+                          {stats.activeGraceHoldsCount} Active
                         </span>
                       </div>
 
@@ -5921,7 +5928,7 @@ export default function App() {
                         placeholder="Search audit actions, staff, ref..."
                         value={overviewAuditSearch}
                         onChange={(e) => setOverviewAuditSearch(e.target.value)}
-                        className="input-theme rounded-lg border px-3 py-1 text-xs focus: w-full sm:w-60"
+                        className="input-theme rounded-lg border px-3 py-1 text-xs w-full sm:w-60"
                       />
                     </div>
 
@@ -6398,7 +6405,7 @@ export default function App() {
                     placeholder="Search order ref, client, city, PIN, phone..."
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    className="input-theme rounded-xl border pl-8 pr-4 py-2 text-xs w-full focus:"
+                    className="input-theme rounded-xl border pl-8 pr-4 py-2 text-xs w-full"
                   />
                   <span className="absolute left-2.5 top-2.5 ink-muted text-xs">🔍</span>
                 </div>
@@ -7077,7 +7084,7 @@ export default function App() {
                       placeholder="Search order #, patron, edition, PIN..."
                       value={workshopSearchQuery}
                       onChange={(e) => setWorkshopSearchQuery(e.target.value)}
-                      className="input-theme w-full rounded-xl border px-3.5 py-1.5 text-xs focus:"
+                      className="input-theme w-full rounded-xl border px-3.5 py-1.5 text-xs"
                     />
                     {workshopSearchQuery && (
                       <button
@@ -7097,7 +7104,7 @@ export default function App() {
                   id="tav-workshopsortby-4"
                     value={workshopSortBy}
                     onChange={(e) => setWorkshopSortBy(e.target.value as any)}
-                    className="input-theme rounded-xl border px-2.5 py-1.5 text-xs focus:"
+                    className="input-theme rounded-xl border px-2.5 py-1.5 text-xs"
                   >
                     <option value="GRACE_ASC">Sort: Grace (Shortest First)</option>
                     <option value="GRACE_DESC">Sort: Grace (Longest First)</option>
@@ -7848,7 +7855,7 @@ export default function App() {
                     placeholder="Search by Order #, AWB #, Patron, City, PIN, or Transporter..."
                     value={dispatchSearchQuery}
                     onChange={(e) => setDispatchSearchQuery(e.target.value)}
-                    className="input-theme w-full rounded-xl border pl-9 pr-8 py-2 text-xs focus:"
+                    className="input-theme w-full rounded-xl border pl-9 pr-8 py-2 text-xs"
                   />
                   <svg
                     className="w-4 h-4 ink-muted absolute left-3 top-2.5"
@@ -7877,7 +7884,7 @@ export default function App() {
                   id="tav-dispatchcarrierfilter-6"
                     value={dispatchCarrierFilter}
                     onChange={(e) => setDispatchCarrierFilter(e.target.value)}
-                    className="input-theme rounded-xl border px-3 py-2 text-xs focus:"
+                    className="input-theme rounded-xl border px-3 py-2 text-xs"
                   >
                     <option value="ALL">All Carriers (Non-Locked)</option>
                     <option value="UNASSIGNED">Pending Carrier Allocation</option>
@@ -8154,7 +8161,7 @@ export default function App() {
                               placeholder="Carrier / Transporter name..."
                               value={carrierInput}
                               onChange={(e) => setCarrierInput(e.target.value)}
-                              className="input-theme rounded-xl border px-3 py-2 text-xs focus: w-full sm:w-56"
+                              className="input-theme rounded-xl border px-3 py-2 text-xs w-full sm:w-56"
                             />
                             <input
                   aria-label="AWB / Consignment Tracking #"
@@ -8164,7 +8171,7 @@ export default function App() {
                               placeholder="AWB / Consignment Tracking #"
                               value={awbInput}
                               onChange={(e) => setAwbInput(e.target.value)}
-                              className="input-theme rounded-xl border px-3 py-2 text-xs font-mono focus: w-full sm:w-48"
+                              className="input-theme rounded-xl border px-3 py-2 text-xs font-mono w-full sm:w-48"
                             />
                             <button
                               type="button"
@@ -8555,7 +8562,7 @@ export default function App() {
                 <div className="p-4 rounded-2xl surface-card border border-theme space-y-3 shadow-xs">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
-                      <label className="text-[11px] font-semibold ink-secondary block mb-1">Search Inventory</label>
+                      <label htmlFor="tav-search-product-sku-finish-ba-9" className="text-[11px] font-semibold ink-secondary block mb-1">Search Inventory</label>
                       <input
                   aria-label="Search product, SKU, finish, bay..."
                   name="tav_search_product_sku_finish_ba_9"
@@ -8568,7 +8575,7 @@ export default function App() {
                       />
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold ink-secondary block mb-1">Category Filter</label>
+                      <label htmlFor="tav-inventorycategoryfilter-10" className="text-[11px] font-semibold ink-secondary block mb-1">Category Filter</label>
                       <select
                   aria-label="inventoryCategoryFilter"
                   name="tav_inventorycategoryfilter_10"
@@ -8584,7 +8591,7 @@ export default function App() {
                       </select>
                     </div>
                     <div>
-                      <label className="text-[11px] font-semibold ink-secondary block mb-1">Stock Health Status</label>
+                      <label htmlFor="tav-inventorystockfilter-11" className="text-[11px] font-semibold ink-secondary block mb-1">Stock Health Status</label>
                       <select
                   aria-label="inventoryStockFilter"
                   name="tav_inventorystockfilter_11"
@@ -8792,7 +8799,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setIsComposeTicketModalOpen(true)}
-                  className="px-3.5 py-1.5 rounded-xl btn-raised-primary shadow-xs font-semibold text-xs transition-colors flex items-center gap-1.5 shadow-sm"
+                  className="btn-raised btn-raised-primary px-3.5 py-1.5 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <span>+</span>
                   <span>Compose Client Message</span>
@@ -9005,7 +9012,7 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 surface-sub p-3.5 rounded-2xl border border-theme">
               {/* Search */}
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
+                <label htmlFor="tav-ticket-client-email-order-12" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
                   Search Tickets
                 </label>
                 <input
@@ -9016,13 +9023,13 @@ export default function App() {
                   placeholder="Ticket #, client, email, order..."
                   value={ticketSearchQuery}
                   onChange={(e) => setTicketSearchQuery(e.target.value)}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 />
               </div>
 
               {/* Status Filter */}
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
+                <label htmlFor="tav-ticketstatusfilter-13" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
                   Status
                 </label>
                 <select
@@ -9031,7 +9038,7 @@ export default function App() {
                   id="tav-ticketstatusfilter-13"
                   value={ticketStatusFilter}
                   onChange={(e) => setTicketStatusFilter(e.target.value)}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 >
                   <option value="ALL">All Statuses ({tickets.length})</option>
                   <option value="OPEN">Open (Awaiting Response) ({ticketsKpis.openCount})</option>
@@ -9042,7 +9049,7 @@ export default function App() {
 
               {/* Priority Filter */}
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
+                <label htmlFor="tav-ticketpriorityfilter-14" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
                   Priority
                 </label>
                 <select
@@ -9051,7 +9058,7 @@ export default function App() {
                   id="tav-ticketpriorityfilter-14"
                   value={ticketPriorityFilter}
                   onChange={(e) => setTicketPriorityFilter(e.target.value)}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 >
                   <option value="ALL">All Priorities</option>
                   <option value="NORMAL">Normal Priority</option>
@@ -9062,7 +9069,7 @@ export default function App() {
 
               {/* Category Filter */}
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
+                <label htmlFor="tav-ticketcategoryfilter-15" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
                   Category
                 </label>
                 <select
@@ -9071,7 +9078,7 @@ export default function App() {
                   id="tav-ticketcategoryfilter-15"
                   value={ticketCategoryFilter}
                   onChange={(e) => setTicketCategoryFilter(e.target.value)}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 >
                   <option value="ALL">All Categories</option>
                   <option value="ORDER_INQUIRY">Order Inquiry</option>
@@ -9221,7 +9228,7 @@ export default function App() {
                               e.target.value as "OPEN" | "IN_PROGRESS" | "RESOLVED"
                             )
                           }
-                          className="input-theme rounded-lg border px-2.5 py-1.5 text-xs focus:"
+                          className="input-theme rounded-lg border px-2.5 py-1.5 text-xs"
                         >
                           <option value="OPEN">Open</option>
                           <option value="IN_PROGRESS">In Progress</option>
@@ -9240,7 +9247,7 @@ export default function App() {
                               e.target.value as "NORMAL" | "HIGH" | "URGENT"
                             )
                           }
-                          className="input-theme rounded-lg border px-2.5 py-1.5 text-xs focus:"
+                          className="input-theme rounded-lg border px-2.5 py-1.5 text-xs"
                         >
                           <option value="NORMAL">Normal Priority</option>
                           <option value="HIGH">High Priority</option>
@@ -9277,6 +9284,7 @@ export default function App() {
                           <input
                             id="sim-ticket-reply"
                             name="simReplyInput"
+                            aria-label="Simulate inbound client reply"
                             type="text"
                             value={simReplyInput}
                             onChange={(e) => setSimReplyInput(e.target.value)}
@@ -9382,7 +9390,7 @@ export default function App() {
                         placeholder="Type official studio response or operational instructions for the client..."
                         value={ticketReplyText}
                         onChange={(e) => setTicketReplyText(e.target.value)}
-                        className="input-theme w-full rounded-xl border p-3 text-xs focus: font-mono leading-relaxed"
+                        className="input-theme w-full rounded-xl border p-3 text-xs font-mono leading-relaxed"
                       />
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] ink-secondary">
@@ -9750,7 +9758,7 @@ export default function App() {
                     placeholder="Search patron, practice, email, phone, GSTIN, PIN..."
                     value={customerSearchQuery}
                     onChange={(e) => setCustomerSearchQuery(e.target.value)}
-                    className="input-theme w-full rounded-xl border px-3.5 py-1.5 text-xs focus:"
+                    className="input-theme w-full rounded-xl border px-3.5 py-1.5 text-xs"
                   />
                   {customerSearchQuery && (
                     <button
@@ -10305,7 +10313,7 @@ export default function App() {
                     placeholder="Search client, studio, quote #, inquiry #, PIN..."
                     value={proposalSearchQuery}
                     onChange={(e) => setProposalSearchQuery(e.target.value)}
-                    className="input-theme w-full rounded-xl border px-3.5 py-1.5 text-xs focus:"
+                    className="input-theme w-full rounded-xl border px-3.5 py-1.5 text-xs"
                   />
                   {proposalSearchQuery && (
                     <button
@@ -11730,7 +11738,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold ink-primary block">
+                  <label htmlFor="tav-announcementbanner-23" className="text-xs font-semibold ink-primary block">
                     Storefront Broadcast Announcement Text
                   </label>
                   <textarea
@@ -11740,7 +11748,7 @@ export default function App() {
                     rows={2}
                     value={announcementBanner}
                     onChange={(e) => setAnnouncementBanner(e.target.value)}
-                    className="input-theme w-full rounded-xl border p-3 text-xs focus:"
+                    className="input-theme w-full rounded-xl border p-3 text-xs"
                     placeholder="Enter announcement text to broadcast to storefront visitors..."
                   />
                   <div className="flex items-center justify-between pt-1">
@@ -11841,6 +11849,8 @@ export default function App() {
                     <span className="font-mono ink-success font-semibold">
                       {appliedMigrationsCount !== null
                         ? `${appliedMigrationsCount} Applied (Prisma PostgreSQL)`
+                        : backendStatus === "connected"
+                        ? "Prisma Schema Synced (Live PostgreSQL)"
                         : "Checking Prisma Migrations..."}
                     </span>
                   </div>
@@ -11877,7 +11887,7 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-legalentitynam-24" className="text-[11px] ink-secondary font-medium block mb-1">
                       Legal Entity Name (Registered)
                     </label>
                     <input
@@ -11887,11 +11897,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.legalEntityName}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, legalEntityName: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-brandname-25" className="text-[11px] ink-secondary font-medium block mb-1">
                       Brand / Trade Name
                     </label>
                     <input
@@ -11901,11 +11911,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.brandName}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, brandName: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-businessunitli-26" className="text-[11px] ink-secondary font-medium block mb-1">
                       Business Unit Relationship Line
                     </label>
                     <input
@@ -11915,14 +11925,14 @@ export default function App() {
                       type="text"
                       value={sellerDetails.businessUnitLine}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, businessUnitLine: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-gstin-27" className="text-[11px] ink-secondary font-medium block mb-1">
                       GSTIN (15-Character)
                     </label>
                     <input
@@ -11932,11 +11942,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.gstin}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, gstin: e.target.value.toUpperCase() })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-pan-28" className="text-[11px] ink-secondary font-medium block mb-1">
                       Permanent Account Number (PAN)
                     </label>
                     <input
@@ -11946,11 +11956,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.pan}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, pan: e.target.value.toUpperCase() })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-supportemail-29" className="text-[11px] ink-secondary font-medium block mb-1">
                       Support Email
                     </label>
                     <input
@@ -11960,11 +11970,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.supportEmail}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, supportEmail: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-deskhours-30" className="text-[11px] ink-secondary font-medium block mb-1">
                       Support Desk Hours
                     </label>
                     <input
@@ -11974,14 +11984,14 @@ export default function App() {
                       type="text"
                       value={sellerDetails.deskHours}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, deskHours: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
                   <div className="sm:col-span-2">
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-registeredaddr-31" className="text-[11px] ink-secondary font-medium block mb-1">
                       Registered Address Line 1
                     </label>
                     <input
@@ -11991,11 +12001,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.registeredAddressLine1}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, registeredAddressLine1: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-city-32" className="text-[11px] ink-secondary font-medium block mb-1">
                       City
                     </label>
                     <input
@@ -12005,11 +12015,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.city}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, city: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-pincode-33" className="text-[11px] ink-secondary font-medium block mb-1">
                       PIN Code
                     </label>
                     <input
@@ -12020,14 +12030,14 @@ export default function App() {
                       maxLength={6}
                       value={sellerDetails.pincode}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, pincode: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-state-34" className="text-[11px] ink-secondary font-medium block mb-1">
                       State Name
                     </label>
                     <input
@@ -12037,11 +12047,11 @@ export default function App() {
                       type="text"
                       value={sellerDetails.state}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, state: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-statecode-35" className="text-[11px] ink-secondary font-medium block mb-1">
                       GST State Code (e.g. 07 for Delhi)
                     </label>
                     <input
@@ -12052,11 +12062,11 @@ export default function App() {
                       maxLength={2}
                       value={sellerDetails.stateCode}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, stateCode: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2 font-mono"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] ink-secondary font-medium block mb-1">
+                    <label htmlFor="tav-sellerdetails-country-36" className="text-[11px] ink-secondary font-medium block mb-1">
                       Country
                     </label>
                     <input
@@ -12066,7 +12076,7 @@ export default function App() {
                       type="text"
                       value={sellerDetails.country}
                       onChange={(e) => setSellerDetails({ ...sellerDetails, country: e.target.value })}
-                      className="input-theme w-full rounded-xl border px-3 py-2 focus:"
+                      className="input-theme w-full rounded-xl border px-3 py-2"
                     />
                   </div>
                 </div>
@@ -12162,7 +12172,7 @@ export default function App() {
             {/* Filter & Search Bar */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 surface-sub p-3.5 rounded-2xl border border-theme">
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
+                <label htmlFor="tav-action-entity-id-staff-detai-37" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
                   Search Audit Trail
                 </label>
                 <input
@@ -12176,12 +12186,12 @@ export default function App() {
                     setAuditSearchQuery(e.target.value);
                     setAuditPage(1);
                   }}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
+                <label htmlFor="tav-auditstafffilter-38" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
                   Staff Member
                 </label>
                 <select
@@ -12193,7 +12203,7 @@ export default function App() {
                     setAuditStaffFilter(e.target.value);
                     setAuditPage(1);
                   }}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 >
                   <option value="ALL">All Staff Members ({auditUniqueStaff.length})</option>
                   {auditUniqueStaff.map((staff) => (
@@ -12205,7 +12215,7 @@ export default function App() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
+                <label htmlFor="tav-auditactionfilter-39" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary mb-1">
                   Action Type
                 </label>
                 <select
@@ -12217,7 +12227,7 @@ export default function App() {
                     setAuditActionFilter(e.target.value);
                     setAuditPage(1);
                   }}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 >
                   <option value="ALL">All Action Types ({auditUniqueActions.length})</option>
                   {auditUniqueActions.map((action) => (
@@ -12453,7 +12463,7 @@ export default function App() {
                         value={refundUtrInput}
                         onChange={(e) => setRefundUtrInput(e.target.value)}
                         placeholder="e.g. REF-173143... or UTR12345678"
-                        className="input-theme flex-1 px-3 py-1.5 rounded-lg surface-sub border font-mono text-xs focus:"
+                        className="input-theme flex-1 px-3 py-1.5 rounded-lg surface-sub border font-mono text-xs"
                       />
                       <button
                         type="button"
@@ -13829,7 +13839,7 @@ export default function App() {
                         placeholder="Email Subject Line..."
                         value={composeSubject}
                         onChange={(e) => setComposeSubject(e.target.value)}
-                        className="input-theme w-full rounded-xl border px-3 py-1.5 text-xs focus:"
+                        className="input-theme w-full rounded-xl border px-3 py-1.5 text-xs"
                       />
                     </div>
 
@@ -13842,7 +13852,7 @@ export default function App() {
                         placeholder={`Write message to ${selectedCustomer.name}...`}
                         value={composeBody}
                         onChange={(e) => setComposeBody(e.target.value)}
-                        className="input-theme w-full rounded-xl border p-3 text-xs focus:"
+                        className="input-theme w-full rounded-xl border p-3 text-xs"
                       />
                     </div>
 
@@ -14015,7 +14025,7 @@ export default function App() {
                         placeholder="Or type custom inbound reply..."
                         value={simulateReplyBody}
                         onChange={(e) => setSimulateReplyBody(e.target.value)}
-                        className="input-theme flex-1 rounded-xl border px-3 py-1.5 text-xs focus:"
+                        className="input-theme flex-1 rounded-xl border px-3 py-1.5 text-xs"
                       />
                       <button
                         type="button"
@@ -14156,7 +14166,7 @@ export default function App() {
               className="space-y-4 text-xs"
             >
               <div>
-                <label className="ink-primary font-semibold block mb-1">
+                <label htmlFor="tav-tempenterprise-44" className="ink-primary font-semibold block mb-1">
                   Enterprise Tier Minimum Spend (₹)
                 </label>
                 <input
@@ -14168,7 +14178,7 @@ export default function App() {
                   step="1000"
                   value={tempEnterprise}
                   onChange={(e) => setTempEnterprise(e.target.value)}
-                  className="input-theme w-full rounded-xl border px-3.5 py-2 text-xs focus: font-mono"
+                  className="input-theme w-full rounded-xl border px-3.5 py-2 text-xs font-mono"
                   required
                 />
                 <span className="text-[10px] ink-muted mt-1 block">
@@ -14177,7 +14187,7 @@ export default function App() {
               </div>
 
               <div>
-                <label className="ink-primary font-semibold block mb-1">
+                <label htmlFor="tav-tempprime-45" className="ink-primary font-semibold block mb-1">
                   Prime Patron Minimum Spend (₹)
                 </label>
                 <input
@@ -14189,7 +14199,7 @@ export default function App() {
                   step="500"
                   value={tempPrime}
                   onChange={(e) => setTempPrime(e.target.value)}
-                  className="input-theme w-full rounded-xl border px-3.5 py-2 text-xs focus: font-mono"
+                  className="input-theme w-full rounded-xl border px-3.5 py-2 text-xs font-mono"
                   required
                 />
                 <span className="text-[10px] ink-muted mt-1 block">
@@ -14281,7 +14291,7 @@ export default function App() {
 
             <div className="space-y-4 text-xs">
               <div className="space-y-1.5">
-                <label className="block ink-primary font-semibold">
+                <label htmlFor="tav-e-g-hand-beveled-brass-edges-46" className="block ink-primary font-semibold">
                   Craftsman Quality Control Notes
                 </label>
                 <textarea
@@ -14292,7 +14302,7 @@ export default function App() {
                   placeholder="e.g. Hand-beveled brass edges polished and verified. Clear coat baked."
                   value={qcNotesInput}
                   onChange={(e) => setQcNotesInput(e.target.value)}
-                  className="input-theme w-full rounded-xl border p-3 text-xs focus:"
+                  className="input-theme w-full rounded-xl border p-3 text-xs"
                 />
               </div>
 
@@ -14336,7 +14346,7 @@ export default function App() {
                       ) : (
                         <>
                           <span className="font-semibold ink-accent">Drag & drop workshop photos here</span> or{" "}
-                          <label className="inline-block cursor-pointer font-semibold underline ink-primary hover:opacity-90 transition-colors">
+                          <label htmlFor="tav-input-file-47" className="inline-block cursor-pointer font-semibold underline ink-primary hover:opacity-90 transition-colors">
                             browse from computer
                             <input
                   name="tav_input_file_47"
@@ -14397,7 +14407,7 @@ export default function App() {
                 )}
 
                 <div className="space-y-1">
-                  <label className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary">
+                  <label htmlFor="tav-uploads-qc-tav-photo-1-jpg-1-48" className="block text-[10px] font-semibold uppercase tracking-wider ink-secondary">
                     Direct Photo URLs (One per line)
                   </label>
                   <textarea
@@ -14408,7 +14418,7 @@ export default function App() {
                     placeholder="/uploads/qc/TAV-.../photo-1.jpg&#10;https://.../photo-2.jpg"
                     value={qcImageInput}
                     onChange={(e) => setQcImageInput(e.target.value)}
-                    className="input-theme w-full rounded-xl border p-2.5 text-xs font-mono focus:"
+                    className="input-theme w-full rounded-xl border p-2.5 text-xs font-mono"
                   />
                 </div>
               </div>
@@ -14880,7 +14890,7 @@ export default function App() {
                 {/* Client Identifiers */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Client Legal Name *</label>
+                    <label htmlFor="tav-proposalform-customername-49" className="ink-primary font-semibold">Client Legal Name *</label>
                     <input
                   aria-label="proposalForm.customerName"
                   name="tav_proposalform_customername_49"
@@ -14889,11 +14899,11 @@ export default function App() {
                       required
                       value={proposalForm.customerName}
                       onChange={(e) => setProposalForm({ ...proposalForm, customerName: e.target.value })}
-                      className="input-theme w-full rounded-xl border p-2.5 focus:"
+                      className="input-theme w-full rounded-xl border p-2.5"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Client Email (Proposal Destination) *</label>
+                    <label htmlFor="tav-proposalform-customeremail-50" className="ink-primary font-semibold">Client Email (Proposal Destination) *</label>
                     <input
                   aria-label="proposalForm.customerEmail"
                   name="tav_proposalform_customeremail_50"
@@ -14902,14 +14912,14 @@ export default function App() {
                       required
                       value={proposalForm.customerEmail}
                       onChange={(e) => setProposalForm({ ...proposalForm, customerEmail: e.target.value })}
-                      className="input-theme w-full rounded-xl border p-2.5 focus:"
+                      className="input-theme w-full rounded-xl border p-2.5"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Client Contact Phone</label>
+                    <label htmlFor="tav-proposalform-customerphone-51" className="ink-primary font-semibold">Client Contact Phone</label>
                     <input
                   aria-label="proposalForm.customerPhone"
                   name="tav_proposalform_customerphone_51"
@@ -14917,11 +14927,11 @@ export default function App() {
                       type="text"
                       value={proposalForm.customerPhone}
                       onChange={(e) => setProposalForm({ ...proposalForm, customerPhone: e.target.value })}
-                      className="input-theme w-full rounded-xl border p-2.5 focus:"
+                      className="input-theme w-full rounded-xl border p-2.5"
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Destination Delivery PIN (6-Digit) *</label>
+                    <label htmlFor="tav-proposalform-deliverypincode-52" className="ink-primary font-semibold">Destination Delivery PIN (6-Digit) *</label>
                     <input
                   aria-label="proposalForm.deliveryPincode"
                   name="tav_proposalform_deliverypincode_52"
@@ -14931,7 +14941,7 @@ export default function App() {
                       maxLength={6}
                       value={proposalForm.deliveryPincode}
                       onChange={(e) => setProposalForm({ ...proposalForm, deliveryPincode: e.target.value.replace(/\D/g, "") })}
-                      className="input-theme w-full rounded-xl border p-2.5 font-mono focus:"
+                      className="input-theme w-full rounded-xl border p-2.5 font-mono"
                     />
                   </div>
                 </div>
@@ -14964,11 +14974,11 @@ export default function App() {
                     {proposalForm.lineItems.map((item, idx) => (
                       <div key={idx} className="p-3 rounded-xl surface-inset border border-theme grid grid-cols-12 gap-2 items-center">
                         <div className="col-span-12 sm:col-span-5 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Item Name / Edition</label>
+                          <label htmlFor={`proposal-item-name-${idx}`} className="text-[10px] ink-secondary font-semibold uppercase">Item Name / Edition</label>
                           <input
-                  aria-label="e.g. Monolith Console Table"
-                  name="tav_e_g_monolith_console_table_53"
-                  id="tav-e-g-monolith-console-table-53"
+                            aria-label={`Item Name ${idx + 1}`}
+                            name={`proposalItemName_${idx}`}
+                            id={`proposal-item-name-${idx}`}
                             type="text"
                             required
                             placeholder="e.g. Monolith Console Table"
@@ -14982,11 +14992,11 @@ export default function App() {
                           />
                         </div>
                         <div className="col-span-12 sm:col-span-3 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Finish / Patina</label>
+                          <label htmlFor={`proposal-item-finish-${idx}`} className="text-[10px] ink-secondary font-semibold uppercase">Finish / Patina</label>
                           <input
-                  aria-label="e.g. Antiqued Brass"
-                  name="tav_e_g_antiqued_brass_54"
-                  id="tav-e-g-antiqued-brass-54"
+                            aria-label={`Finish ${idx + 1}`}
+                            name={`proposalItemFinish_${idx}`}
+                            id={`proposal-item-finish-${idx}`}
                             type="text"
                             placeholder="e.g. Antiqued Brass"
                             value={item.finish}
@@ -14999,11 +15009,11 @@ export default function App() {
                           />
                         </div>
                         <div className="col-span-4 sm:col-span-1 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Qty</label>
+                          <label htmlFor={`proposal-item-qty-${idx}`} className="text-[10px] ink-secondary font-semibold uppercase">Qty</label>
                           <input
-                  aria-label="item.quantity"
-                  name="tav_item_quantity_55"
-                  id="tav-item-quantity-55"
+                            aria-label={`Quantity ${idx + 1}`}
+                            name={`proposalItemQty_${idx}`}
+                            id={`proposal-item-qty-${idx}`}
                             type="number"
                             min="1"
                             value={item.quantity}
@@ -15016,11 +15026,11 @@ export default function App() {
                           />
                         </div>
                         <div className="col-span-6 sm:col-span-2 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Rate (₹)</label>
+                          <label htmlFor={`proposal-item-rate-${idx}`} className="text-[10px] ink-secondary font-semibold uppercase">Rate (₹)</label>
                           <input
-                  aria-label="item.unitPriceRupees"
-                  name="tav_item_unitpricerupees_56"
-                  id="tav-item-unitpricerupees-56"
+                            aria-label={`Rate ${idx + 1}`}
+                            name={`proposalItemRate_${idx}`}
+                            id={`proposal-item-rate-${idx}`}
                             type="number"
                             min="1"
                             value={item.unitPriceRupees}
@@ -15055,7 +15065,7 @@ export default function App() {
                 {/* Delivery & Production Lead Time */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-theme">
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Custom Insured Wooden Crating &amp; Freight (₹)</label>
+                    <label htmlFor="tav-proposalform-deliverycharger-57" className="ink-primary font-semibold">Custom Insured Wooden Crating &amp; Freight (₹)</label>
                     <input
                   aria-label="proposalForm.deliveryChargeRupees"
                   name="tav_proposalform_deliverycharger_57"
@@ -15069,7 +15079,7 @@ export default function App() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Workshop Production Lead Time (Weeks)</label>
+                    <label htmlFor="tav-proposalform-estimatedleadwe-58" className="ink-primary font-semibold">Workshop Production Lead Time (Weeks)</label>
                     <input
                   aria-label="proposalForm.estimatedLeadWeeks"
                   name="tav_proposalform_estimatedleadwe_58"
@@ -15087,7 +15097,7 @@ export default function App() {
 
                 {/* Scope & Notes */}
                 <div className="space-y-1">
-                  <label className="ink-primary font-semibold">Project Scope &amp; Special Client Instructions</label>
+                  <label htmlFor="tav-proposalform-notes-59" className="ink-primary font-semibold">Project Scope &amp; Special Client Instructions</label>
                   <textarea
                   aria-label="proposalForm.notes"
                   name="tav_proposalform_notes_59"
@@ -15232,7 +15242,7 @@ export default function App() {
                     {revisionForm.lineItems.map((item, idx) => (
                       <div key={idx} className="p-3 rounded-xl surface-inset border border-theme grid grid-cols-12 gap-2 items-center">
                         <div className="col-span-12 sm:col-span-5 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Item Name</label>
+                          <label htmlFor="tav-item-name-60" className="text-[10px] ink-secondary font-semibold uppercase">Item Name</label>
                           <input
                   aria-label="item.name"
                   name="tav_item_name_60"
@@ -15249,7 +15259,7 @@ export default function App() {
                           />
                         </div>
                         <div className="col-span-12 sm:col-span-3 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Finish</label>
+                          <label htmlFor="tav-item-finish-61" className="text-[10px] ink-secondary font-semibold uppercase">Finish</label>
                           <input
                   aria-label="item.finish"
                   name="tav_item_finish_61"
@@ -15265,7 +15275,7 @@ export default function App() {
                           />
                         </div>
                         <div className="col-span-4 sm:col-span-1 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Qty</label>
+                          <label htmlFor="tav-item-quantity-62" className="text-[10px] ink-secondary font-semibold uppercase">Qty</label>
                           <input
                   aria-label="item.quantity"
                   name="tav_item_quantity_62"
@@ -15282,7 +15292,7 @@ export default function App() {
                           />
                         </div>
                         <div className="col-span-6 sm:col-span-2 space-y-1">
-                          <label className="text-[10px] ink-secondary font-semibold uppercase">Rate (₹)</label>
+                          <label htmlFor="tav-item-unitpricerupees-63" className="text-[10px] ink-secondary font-semibold uppercase">Rate (₹)</label>
                           <input
                   aria-label="item.unitPriceRupees"
                   name="tav_item_unitpricerupees_63"
@@ -15320,7 +15330,7 @@ export default function App() {
                 {/* Delivery & Production Lead Time */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-theme">
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Custom Insured Freight (₹)</label>
+                    <label htmlFor="tav-revisionform-deliverycharger-64" className="ink-primary font-semibold">Custom Insured Freight (₹)</label>
                     <input
                   aria-label="revisionForm.deliveryChargeRupees"
                   name="tav_revisionform_deliverycharger_64"
@@ -15334,7 +15344,7 @@ export default function App() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="ink-primary font-semibold">Workshop Production Lead Time (Weeks)</label>
+                    <label htmlFor="tav-revisionform-estimatedleadwe-65" className="ink-primary font-semibold">Workshop Production Lead Time (Weeks)</label>
                     <input
                   aria-label="revisionForm.estimatedLeadWeeks"
                   name="tav_revisionform_estimatedleadwe_65"
@@ -15351,7 +15361,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="ink-primary font-semibold">Scope Modifications &amp; Revision Notes</label>
+                  <label htmlFor="tav-revisionform-notes-66" className="ink-primary font-semibold">Scope Modifications &amp; Revision Notes</label>
                   <textarea
                   aria-label="revisionForm.notes"
                   name="tav_revisionform_notes_66"
@@ -15464,6 +15474,7 @@ export default function App() {
 
               <div className="flex flex-wrap items-center gap-3">
                 <input
+                  aria-label="Upload single product markdown specification file"
                   name="tav_input_file_67"
                   id="tav-input-file-67"
                   type="file"
@@ -15484,7 +15495,7 @@ export default function App() {
 
             {/* Option 3: Custom Paste / Upload Option */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold ink-primary block">
+              <label htmlFor="tav-10-sku-tav-ed-001-10-slug-ki-68" className="text-xs font-semibold ink-primary block">
                 Or Paste Custom Product Markdown (YAML Frontmatter + Body)
               </label>
               <textarea
@@ -15495,7 +15506,7 @@ export default function App() {
                 placeholder="---&#10;sku: TAV-ED-001&#10;slug: kinetic-brass-object&#10;title: Kinetic Brass Object&#10;category: art-collectibles&#10;subcategory: Sculptures & Art Objects&#10;primaryMode: READY_STOCK&#10;taxInclusivePrice: 18500&#10;variants:&#10;  - sku: TAV-ED-001-A&#10;    title: Brushed Brass&#10;    taxInclusivePrice: 18500&#10;    initialStock: 5&#10;---&#10;&#10;# Title&#10;Description..."
                 value={markdownInput}
                 onChange={(e) => setMarkdownInput(e.target.value)}
-                className="input-theme w-full rounded-xl border p-3 text-xs font-mono focus:"
+                className="input-theme w-full rounded-xl border p-3 text-xs font-mono"
               />
             </div>
 
@@ -15569,7 +15580,7 @@ export default function App() {
             <form onSubmit={handleCreateStaffTicket} className="space-y-4 text-xs">
               {/* Client Auto-fill Dropdown or Manual */}
               <div>
-                <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                <label htmlFor="tav-select-69" className="text-[11px] font-semibold ink-secondary block mb-1">
                   Select Registered Patron (or enter manually below)
                 </label>
                 <select
@@ -15586,7 +15597,7 @@ export default function App() {
                       }));
                     }
                   }}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 >
                   <option value="">-- Choose from registered client directory --</option>
                   {customers.map((c) => (
@@ -15599,7 +15610,7 @@ export default function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                  <label htmlFor="tav-ar-vikramaditya-sharma-70" className="text-[11px] font-semibold ink-secondary block mb-1">
                     Client Legal Name *
                   </label>
                   <input
@@ -15611,11 +15622,11 @@ export default function App() {
                     placeholder="Ar. Vikramaditya Sharma"
                     value={composeTicketForm.name}
                     onChange={(e) => setComposeTicketForm({ ...composeTicketForm, name: e.target.value })}
-                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                  <label htmlFor="tav-patron-studio-in-71" className="text-[11px] font-semibold ink-secondary block mb-1">
                     Client Email (Receives Message) *
                   </label>
                   <input
@@ -15627,14 +15638,14 @@ export default function App() {
                     placeholder="patron@studio.in"
                     value={composeTicketForm.email}
                     onChange={(e) => setComposeTicketForm({ ...composeTicketForm, email: e.target.value })}
-                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                  <label htmlFor="tav-9876543210-72" className="text-[11px] font-semibold ink-secondary block mb-1">
                     Phone (10-Digit Mobile)
                   </label>
                   <input
@@ -15645,11 +15656,11 @@ export default function App() {
                     placeholder="9876543210"
                     value={composeTicketForm.phone}
                     onChange={(e) => setComposeTicketForm({ ...composeTicketForm, phone: e.target.value })}
-                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs font-mono focus:"
+                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                  <label htmlFor="tav-composeticketform-ordernumbe-73" className="text-[11px] font-semibold ink-secondary block mb-1">
                     Linked Consignment (Optional)
                   </label>
                   <select
@@ -15658,7 +15669,7 @@ export default function App() {
                   id="tav-composeticketform-ordernumbe-73"
                     value={composeTicketForm.orderNumber}
                     onChange={(e) => setComposeTicketForm({ ...composeTicketForm, orderNumber: e.target.value })}
-                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs font-mono focus:"
+                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs font-mono"
                   >
                     <option value="">-- No linked order --</option>
                     {orders.map((o) => (
@@ -15672,7 +15683,7 @@ export default function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                  <label htmlFor="tav-composeticketform-category-74" className="text-[11px] font-semibold ink-secondary block mb-1">
                     Category *
                   </label>
                   <select
@@ -15681,7 +15692,7 @@ export default function App() {
                   id="tav-composeticketform-category-74"
                     value={composeTicketForm.category}
                     onChange={(e) => setComposeTicketForm({ ...composeTicketForm, category: e.target.value as any })}
-                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                   >
                     <option value="ORDER_INQUIRY">Order Inquiry</option>
                     <option value="SPEC_ALTERATION">Spec Alteration (7-Day Grace)</option>
@@ -15692,7 +15703,7 @@ export default function App() {
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                  <label htmlFor="tav-composeticketform-priority-75" className="text-[11px] font-semibold ink-secondary block mb-1">
                     Priority *
                   </label>
                   <select
@@ -15701,7 +15712,7 @@ export default function App() {
                   id="tav-composeticketform-priority-75"
                     value={composeTicketForm.priority}
                     onChange={(e) => setComposeTicketForm({ ...composeTicketForm, priority: e.target.value as any })}
-                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                    className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                   >
                     <option value="NORMAL">Normal Priority</option>
                     <option value="HIGH">High Priority</option>
@@ -15711,7 +15722,7 @@ export default function App() {
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                <label htmlFor="tav-e-g-bespoke-walnut-console-a-76" className="text-[11px] font-semibold ink-secondary block mb-1">
                   Subject *
                 </label>
                 <input
@@ -15723,12 +15734,12 @@ export default function App() {
                   placeholder="e.g. Bespoke Walnut Console Alteration / Crating Update"
                   value={composeTicketForm.subject}
                   onChange={(e) => setComposeTicketForm({ ...composeTicketForm, subject: e.target.value })}
-                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs focus:"
+                  className="input-theme w-full rounded-xl border px-3 py-2 text-xs"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                <label htmlFor="tav-dear-patron-we-are-reaching--77" className="text-[11px] font-semibold ink-secondary block mb-1">
                   Initial Message to Client *
                 </label>
                 <textarea
@@ -15740,7 +15751,7 @@ export default function App() {
                   placeholder="Dear Patron, we are reaching out regarding..."
                   value={composeTicketForm.initialMessage}
                   onChange={(e) => setComposeTicketForm({ ...composeTicketForm, initialMessage: e.target.value })}
-                  className="input-theme w-full rounded-xl border p-3 text-xs focus: font-mono leading-relaxed"
+                  className="input-theme w-full rounded-xl border p-3 text-xs font-mono leading-relaxed"
                 />
               </div>
 
@@ -15880,7 +15891,7 @@ export default function App() {
               {adjustModalTab === "QUANTITY" && (
                 <form onSubmit={handleAdjustStock} className="space-y-4 text-xs">
                   <div>
-                    <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                    <label htmlFor="tav-adjuststockform-type-78" className="text-[11px] font-semibold ink-secondary block mb-1">
                       Adjustment Movement Type *
                     </label>
                     <select
@@ -15901,7 +15912,7 @@ export default function App() {
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                      <label htmlFor="tav-adjuststockform-quantitydelt-79" className="text-[11px] font-semibold ink-secondary block mb-1">
                         Quantity Delta (+ / -) *
                       </label>
                       <input
@@ -15929,7 +15940,7 @@ export default function App() {
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                      <label htmlFor="tav-e-g-po-2026-088-lot-4-80" className="text-[11px] font-semibold ink-secondary block mb-1">
                         Reference Document # *
                       </label>
                       <input
@@ -15947,7 +15958,7 @@ export default function App() {
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                    <label htmlFor="tav-document-rationale-for-physi-81" className="text-[11px] font-semibold ink-secondary block mb-1">
                       Reason &amp; Audit Notes
                     </label>
                     <textarea
@@ -15989,7 +16000,7 @@ export default function App() {
               {adjustModalTab === "LOCATION" && (
                 <form onSubmit={handleSaveLocationBay} className="space-y-4 text-xs">
                   <div>
-                    <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                    <label htmlFor="tav-e-g-delhi-studio-hub-bay-a1--82" className="text-[11px] font-semibold ink-secondary block mb-1">
                       Warehouse Location Bay / Shelf Code *
                     </label>
                     <input
@@ -16120,7 +16131,7 @@ export default function App() {
                 <form onSubmit={handleSaveThresholds} className="space-y-4 text-xs">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="p-3.5 rounded-xl surface-inset border border-theme space-y-2">
-                      <label className="text-[11px] font-semibold ink-warning block">
+                      <label htmlFor="tav-thresholdmininput-84" className="text-[11px] font-semibold ink-warning block">
                         Min Stock Threshold (Reorder Alert) *
                       </label>
                       <input
@@ -16140,7 +16151,7 @@ export default function App() {
                     </div>
 
                     <div className="p-3.5 rounded-xl surface-inset border border-theme space-y-2">
-                      <label className="text-[11px] font-semibold ink-accent block">
+                      <label htmlFor="tav-thresholdmaxinput-85" className="text-[11px] font-semibold ink-accent block">
                         Max Stock Threshold (Ceiling Capacity) *
                       </label>
                       <input
@@ -16338,7 +16349,7 @@ export default function App() {
 
             <form onSubmit={handleSaveLocationBay} className="space-y-4 text-xs">
               <div>
-                <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                <label htmlFor="tav-e-g-delhi-studio-hub-bay-a1--86" className="text-[11px] font-semibold ink-secondary block mb-1">
                   Warehouse Location Bay / Shelf Code *
                 </label>
                 <input
@@ -16637,7 +16648,7 @@ export default function App() {
             <form onSubmit={handleSaveThresholds} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-3.5 rounded-xl surface-inset border border-theme space-y-2">
-                  <label className="text-[11px] font-semibold ink-warning block">
+                  <label htmlFor="tav-thresholdmininput-89" className="text-[11px] font-semibold ink-warning block">
                     Min Stock Threshold (Reorder Alert) *
                   </label>
                   <input
@@ -16657,7 +16668,7 @@ export default function App() {
                 </div>
 
                 <div className="p-3.5 rounded-xl surface-inset border border-theme space-y-2">
-                  <label className="text-[11px] font-semibold ink-accent block">
+                  <label htmlFor="tav-thresholdmaxinput-90" className="text-[11px] font-semibold ink-accent block">
                     Max Stock Threshold (Ceiling Capacity) *
                   </label>
                   <input
@@ -16775,7 +16786,7 @@ export default function App() {
               className="space-y-4 text-xs"
             >
               <div>
-                <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                <label htmlFor="tav-cancelorderreason-91" className="text-[11px] font-semibold ink-secondary block mb-1">
                   Cancellation Reason / Category *
                 </label>
                 <select
@@ -16802,7 +16813,7 @@ export default function App() {
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                <label htmlFor="tav-cancelordergateway-92" className="text-[11px] font-semibold ink-secondary block mb-1">
                   Refund Settlement Channel *
                 </label>
                 <select
@@ -16819,7 +16830,7 @@ export default function App() {
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold ink-secondary block mb-1">
+                <label htmlFor="tav-cancelorderutr-93" className="text-[11px] font-semibold ink-secondary block mb-1">
                   Bank UTR or Gateway Refund Transaction ID (Optional / Auto-Generated)
                 </label>
                 <input

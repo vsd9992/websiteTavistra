@@ -8,15 +8,29 @@ export async function GET() {
     });
 
     let appliedMigrationsCount: number | null = null;
+    let schemaModelsCount: number | null = null;
+    let schemaSyncMode: "migrations" | "db_push" = "db_push";
     try {
       const migRows = await prisma.$queryRaw<Array<{ cnt: bigint | number }>>`
         SELECT COUNT(*) AS cnt FROM "_prisma_migrations" WHERE finished_at IS NOT NULL
       `;
       if (migRows[0]?.cnt !== undefined) {
         appliedMigrationsCount = Number(migRows[0].cnt);
+        schemaSyncMode = "migrations";
       }
     } catch {
       appliedMigrationsCount = null;
+    }
+
+    try {
+      const tblRows = await prisma.$queryRaw<Array<{ cnt: bigint | number }>>`
+        SELECT COUNT(*) AS cnt FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+      `;
+      if (tblRows[0]?.cnt !== undefined) {
+        schemaModelsCount = Number(tblRows[0].cnt);
+      }
+    } catch {
+      schemaModelsCount = null;
     }
 
     const settingsMap: Record<string, string> = {};
@@ -33,6 +47,8 @@ export async function GET() {
         settingsMap["ANNOUNCEMENT_BANNER"] ||
         "Studio craftsmanship running normally. All editions dispatched on schedule.",
       appliedMigrationsCount,
+      schemaModelsCount,
+      schemaSyncMode,
     });
   } catch (error) {
     console.error("GET /api/admin/settings error:", error);

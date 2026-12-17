@@ -2174,7 +2174,13 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                     <tr key={tier.tierCode} className="surface-row-hover">
                       <td className="py-3.5 px-4">
                         <div className="font-semibold ink-primary">{tier.tierLabel}</div>
-                        <div className="text-[10px] ink-secondary">{tier.carrierName}</div>
+                        <div className="text-[10px] ink-secondary">
+                          {tier.tierCode === "TIER_1"
+                            ? "Compact Parcel · Priority Insured Air"
+                            : tier.tierCode === "TIER_2"
+                            ? "Standard Edition · Fragile Surface Crate"
+                            : "Heavy Architectural · Palletized Freight"}
+                        </div>
                       </td>
                       {zones.map((z) => (
                         <td key={z.code} className="py-3 px-2 text-center">
