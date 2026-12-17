@@ -2175,11 +2175,11 @@ export function LogisticsTab({ staffName, staffRole, onLogAudit, onPincodesUpdat
                       <td className="py-3.5 px-4">
                         <div className="font-semibold ink-primary">{tier.tierLabel}</div>
                         <div className="text-[10px] ink-secondary">
-                          {/air|express/i.test(tier.carrierName) || tier.tierCode === "MINI"
+                          {tier.tierCode === "MINI" || /mini/i.test(tier.tierLabel)
                             ? "Compact Parcel · Priority Insured Air"
-                            : /surface/i.test(tier.carrierName) || tier.tierCode === "SMALL" || tier.tierCode === "MEDIUM"
+                            : tier.tierCode === "SMALL" || tier.tierCode === "MEDIUM" || /small|medium/i.test(tier.tierLabel)
                             ? "Standard Edition · Fragile Surface Crate"
-                            : tier.tierCode === "LARGE"
+                            : tier.tierCode === "LARGE" || /large/i.test(tier.tierLabel)
                             ? "Architectural Piece · Reinforced Timber Crate"
                             : "Heavy Architectural · Palletized Freight"}
                         </div>
