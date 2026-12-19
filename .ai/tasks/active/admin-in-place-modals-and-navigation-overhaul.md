@@ -138,3 +138,18 @@ This created undesired, disruptive navigation away from the staff member's worki
 2. Closing child inspection modals restores exact prior scroll position and parent modal state.
 3. Zero TypeScript or Vite/Next.js bundling errors (`pnpm --filter admin build` and `pnpm --filter storefront build`).
 4. Live verified on `devMachine` (`192.168.1.100:3002` Admin and `:3001` Storefront at `1280×850`) in both Light (Daylight Linen) & Dark (Nocturne Navy) modes: 0 Admin console errors, 0 failed Admin API requests, 0 DevTools form accessibility issues, WCAG AA contrast across buttons/headings/charts, legible India Map SVG nodes, working Cancel/Refund/Delivery Slip/Governance/RBAC/Audit workflows.
+
+---
+
+## 4. Post-Testing TODO List & Completion Status (`2026-12-19`, commits `8dee305` / `8a755ce`)
+- [x] **Strip Courier Partner Names (A3 / B1):** Removed `Delhivery`, `Blue Dart`, `Safeexpress` / `Gati` display names from `apps/storefront/src/app/shipping/page.tsx`, `packages/shared/src/shipping.ts`, `apps/storefront/src/lib/logisticsEngine.ts`, `apps/storefront/src/app/api/orders/[id]/route.ts`, and `packages/db/prisma/seed.ts` (replaced with neutral service-tier labels; verified zero brands on `/shipping`).
+- [x] **`/account/addresses` PIN Validation Parity & Escaping (A1):** Switched from `data.serviceable` to `data.isServiceable ?? data.serviceable` with `data.unserviceableReason` fallback and replaced literal `&apos;` with `'`. Live verified (`110001` accepted & auto-filled; `999999` rejected cleanly).
+- [x] **Maintenance vs Studio Hiatus Messaging (A2):** Separated `MAINTENANCE_MODE` vs `STUDIO_HIATUS` copy in `apps/storefront/src/app/checkout/page.tsx`.
+- [x] **Storefront Unauthenticated Console Noise (A5):** Added `GET /api/auth/session` (`200 { authenticated: false, user: null }` for guests) and switched `AuthContext` hydration to it while leaving `GET /api/account` strictly `401`.
+- [x] **Storefront Lazy-Loaded Image Dimensions (A4):** Added explicit `width={600} height={750}` on `ProductCard.tsx` `<img>`.
+- [x] **Docker Startup Resilience (`devMachine`) (B2):** Set `--restart unless-stopped` on `tavistra-postgres` and `tavistra-mailpit` and updated `scripts/start-production.sh` to start them and wait for PostgreSQL `5433`.
+- [x] **Live Schema Table Count (B3):** Wired `schemaModelsCount` into Admin Studio Governance → Settings (verified live: `"27 PostgreSQL Tables Synced (Prisma)"`).
+- [x] **Synthetic Test-Data Cleanup Utility (B4):** Added dry-run-by-default `scripts/cleanup-test-data.sh` targeting `@tavistra-test.in`.
+- [ ] **Admin Bundle Splitting (B5 — Deferred):** Gradually code-split `apps/admin/src/App.tsx` workspaces using `React.lazy()`.
+- [x] **Part A Storefront E2E (`2026-12-19`):** All 9/9 scenarios verified live (`TAV-RS-2026-8346`, `TAV-MTO-2026-6736`, OTP `606518` via Mailpit, invoice `TAV-INV-2026-6736`, self-service cancellation `REF-1797665990383-804`). `MAINTENANCE_MODE` intentionally left `false`.
+- [x] **Part B Admin E2E (`2026-12-19`):** All 9/9 scenarios (10–18) verified live at `1280×850` with `0` console errors/warnings and HTTP `200` across all Admin API calls (`TCK-2026-0115`, `TAV-MTO-2026-6736` Day 0–7 lock, `TAV-RS-2026-8346` Rule 53 CN, `DeliverySlipModal`, `904` PIN rules, Patrons 360 unified dossier for `Aarav Test`, `436` AuditLog entries).
