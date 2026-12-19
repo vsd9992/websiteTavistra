@@ -10240,6 +10240,11 @@ export default function App() {
                     <div>
                       <strong className="ink-primary block text-[11px]">TAV-07 30-Day Price Guarantee</strong>
                       <p className="text-[10px] ink-secondary leading-relaxed">
+                        Material quotes, crating fees, and unit prices remain strictly fixed for 30 calendar days from the date of quotation issue.
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="p-2.5 rounded-xl surface-sub border border-theme flex gap-2.5">
                     <span className="ink-accent font-mono font-bold text-xs shrink-0 mt-0.5">02</span>
                     <div>
