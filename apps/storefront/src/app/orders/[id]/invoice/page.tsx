@@ -169,11 +169,11 @@ async function InvoiceContent({ params, searchParams }: InvoicePageProps) {
   const freightTaxable = Math.round((shippingChargeNum / 1.18) * 100) / 100;
   const freightTax = Math.round((shippingChargeNum - freightTaxable) * 100) / 100;
 
-  // Aggregated Tax Totals
-  const totalTaxable = Math.round((itemsSubtotalNum / 1.18 + freightTaxable) * 100) / 100;
-  const totalTax = Math.round((totalAmountNum - totalTaxable) * 100) / 100;
+  // Aggregated Tax Totals (exact paisa reconciliation so taxable + CGST + SGST === grand total)
+  const totalTax = Math.round((totalAmountNum - totalAmountNum / 1.18) * 100) / 100;
+  const totalTaxable = Math.round((totalAmountNum - totalTax) * 100) / 100;
   const cgstAmount = isInterState ? 0 : Math.round((totalTax / 2) * 100) / 100;
-  const sgstAmount = isInterState ? 0 : Math.round((totalTax / 2) * 100) / 100;
+  const sgstAmount = isInterState ? 0 : Math.round((totalTax - cgstAmount) * 100) / 100;
   const igstAmount = isInterState ? totalTax : 0;
 
   // Amount In Words
@@ -406,10 +406,10 @@ async function InvoiceContent({ params, searchParams }: InvoicePageProps) {
                   ) : (
                     <>
                       <td className="border-r border-neutral-300 p-2 text-right font-mono">
-                        {(item.taxAmount / 2).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        {(Math.round((item.taxAmount / 2) * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                       <td className="border-r border-neutral-300 p-2 text-right font-mono">
-                        {(item.taxAmount / 2).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        {(Math.round((item.taxAmount - Math.round((item.taxAmount / 2) * 100) / 100) * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
                     </>
                   )}
@@ -441,10 +441,10 @@ async function InvoiceContent({ params, searchParams }: InvoicePageProps) {
                 ) : (
                   <>
                     <td className="border-r border-neutral-300 p-2 text-right font-mono">
-                      {(freightTax / 2).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      {(Math.round((freightTax / 2) * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="border-r border-neutral-300 p-2 text-right font-mono">
-                      {(freightTax / 2).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                      {(Math.round((freightTax - Math.round((freightTax / 2) * 100) / 100) * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                   </>
                 )}
@@ -516,7 +516,11 @@ async function InvoiceContent({ params, searchParams }: InvoicePageProps) {
                   </div>
                   <div className="flex justify-between font-mono text-emerald-800 font-semibold">
                     <span>Settlement Status:</span>
-                    <span>100% Upfront Verified Settlement</span>
+                    <span>
+                      {order.purchaseMode === "MADE_TO_ORDER"
+                        ? "100% Verified Settlement (25% Advance + 75% Balance)"
+                        : "100% Upfront Verified Settlement"}
+                    </span>
                   </div>
                 </>
               )}

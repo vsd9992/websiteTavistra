@@ -116,6 +116,9 @@ export function DeliveryEstimator({ product }: DeliveryEstimatorProps) {
 
       <div className="flex gap-2">
         <input
+          id="delivery-estimator-pincode"
+          name="pincode"
+          aria-label="Delivery PIN code"
           type="text"
           maxLength={6}
           value={pincode}

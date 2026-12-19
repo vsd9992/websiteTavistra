@@ -247,6 +247,8 @@ export async function getPublishedProducts(): Promise<MockProduct[]> {
               : "Handcrafted to order — 3 to 4 weeks workshop lead time",
           returnPolicyText: isReturnEligible
             ? `${p.returnWindowDays}-Day Return Guarantee eligible`
+            : p.primaryMode === "READY_STOCK"
+            ? "Final Sale / Non-returnable"
             : "Crafted to Order / Non-returnable",
           features: [
             `Dimensions: ${p.dimensions}`,
@@ -403,6 +405,8 @@ export async function getPublishedProductBySlug(slug: string): Promise<MockProdu
             : "Handcrafted to order — 3 to 4 weeks workshop lead time",
         returnPolicyText: isReturnEligible
           ? `${p.returnWindowDays}-Day Return Guarantee eligible`
+          : p.primaryMode === "READY_STOCK"
+          ? "Final Sale / Non-returnable"
           : "Crafted to Order / Non-returnable",
         features: markdownFeatures || [
           `Dimensions: ${p.dimensions}`,

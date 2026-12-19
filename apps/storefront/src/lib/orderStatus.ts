@@ -28,7 +28,7 @@ export function computeGraceWindow(confirmedAt: Date | null): GraceWindowState {
   const currentIstDay = Math.floor((Date.now() + IST_OFFSET_MS) / DAY_MS);
   const daysElapsedIst = Math.max(0, currentIstDay - confirmedIstDay);
   const isGraceActive = daysElapsedIst < 8;
-  const graceDaysRemaining = isGraceActive ? Math.max(1, 8 - daysElapsedIst) : 0;
+  const graceDaysRemaining = isGraceActive ? Math.min(7, Math.max(1, 8 - daysElapsedIst)) : 0;
 
   // Compute Day 8 calendar date in IST for clear staff/customer display
   const day8IstMidnightUtc = (confirmedIstDay + 8) * DAY_MS - IST_OFFSET_MS;

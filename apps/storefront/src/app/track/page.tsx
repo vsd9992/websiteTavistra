@@ -489,7 +489,7 @@ function TrackOrderContent() {
                             : "This Ready Stock order has not been dispatched. 100% refund is guaranteed prior to courier handover."}
                         </p>
                         <p className="text-[11px] text-[var(--color-muted-light)] leading-relaxed">
-                          To request cancellation as a guest customer, please submit a cancellation support ticket or email our support team. We will process your 100% refund within 24 hours.
+                          Signed-in account holders can cancel directly from My Orders, or submit a cancellation support ticket / email our support team. Eligible 100% refunds are processed within 24 hours.
                         </p>
                         <div className="flex flex-col gap-2.5 pt-2">
                           <Link

@@ -153,3 +153,14 @@ This created undesired, disruptive navigation away from the staff member's worki
 - [ ] **Admin Bundle Splitting (B5 — Deferred):** Gradually code-split `apps/admin/src/App.tsx` workspaces using `React.lazy()`.
 - [x] **Part A Storefront E2E (`2026-12-19`):** All 9/9 scenarios verified live (`TAV-RS-2026-8346`, `TAV-MTO-2026-6736`, OTP `606518` via Mailpit, invoice `TAV-INV-2026-6736`, self-service cancellation `REF-1797665990383-804`). `MAINTENANCE_MODE` intentionally left `false`.
 - [x] **Part B Admin E2E (`2026-12-19`):** All 9/9 scenarios (10–18) verified live at `1280×850` with `0` console errors/warnings and HTTP `200` across all Admin API calls (`TCK-2026-0115`, `TAV-MTO-2026-6736` Day 0–7 lock, `TAV-RS-2026-8346` Rule 53 CN, `DeliverySlipModal`, `904` PIN rules, Patrons 360 unified dossier for `Aarav Test`, `436` AuditLog entries).
+- [x] **Full Real-User 18-Scenario Re-Verification (`2026-12-19`, commit `bf29b0f`):** All 18/18 scenarios PASSED via live browser UI (no bypasses) — `TAV-RS-2026-6463`, `TAV-MTO-2026-4409`, `TAV-INV-2026-4409`, `REF-1797670745801-925`, `467` AuditLog entries, `0` console errors, `0` guest `401` on `/`, `test:set2` **68/68**.
+- [ ] **New Findings Backlog (from Real-User 18-Scenario Audit):**
+  - Replace `"Bespoke Commission / Quote"` label in Admin Catalogue Modes donut chart with `"Quote Only"` / `"Bespoke Proposal"`.
+  - Fix off-by-one grace countdown (`"8 day(s) left in 7-day grace window"` on Day 0).
+  - Do not show `"Day 8 Release Ready"` badge on `READY_STOCK` orders (e.g. `TAV-RS-2026-9465`).
+  - Fix `/track` showing `"guest customer"` cancellation copy to signed-in account owners.
+  - Fix GST invoice rounding (`2,898.305` 3-decimal CGST/SGST; `39,000.01` vs `39,000.00`) and `"100% Upfront Verified Settlement"` copy on 25%+75% MTO orders.
+  - Disable `/cart` `Proceed to Checkout` link when entered PIN fails validation.
+  - Fix Ready Stock `Monolith` clock PDP policy badge (`Crafted to Order / Non-returnable` on a Ready Stock item).
+  - Add missing `id`/`name` on 1 form field on `/shipping`.
+  - Decide whether to scrub historical assigned carrier names (`Blue Dart`) from older Fulfillment records.

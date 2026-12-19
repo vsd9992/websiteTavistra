@@ -2339,7 +2339,7 @@ export default function App() {
       const slices = [
         { id: "READY_STOCK", label: "Ready Stock (Immediate Dispatch)", count: readyCount, color: palette.emerald, filterKey: "READY_STOCK" as const },
         { id: "MADE_TO_ORDER", label: "Made to Order (Workshop Craft)", count: mtoCount, color: palette.camel, filterKey: "MADE_TO_ORDER" as const },
-        { id: "QUOTE_ONLY", label: "Bespoke Commission / Quote", count: quoteCount, color: palette.slate, filterKey: "QUOTE_ONLY" as const },
+        { id: "QUOTE_ONLY", label: "Quote Only / Bespoke Proposal", count: quoteCount, color: palette.slate, filterKey: "QUOTE_ONLY" as const },
       ].filter((s) => s.count > 0);
 
       const totalCount = slices.reduce((acc, s) => acc + s.count, 0) || 1;
@@ -6609,9 +6609,11 @@ export default function App() {
                                 {isCancelled
                                   ? "CANCELLED"
                                   : isConfirmedAwaitingRelease
-                                  ? isGraceWindowOpen
-                                    ? `Grace Day ${7 - (order.graceDaysRemaining ?? 0)}/7`
-                                    : "Day 8 Release Ready"
+                                  ? order.mode === "MADE_TO_ORDER"
+                                    ? isGraceWindowOpen
+                                      ? `Grace Day ${7 - (order.graceDaysRemaining ?? 0)}/7`
+                                      : "Day 8 Release Ready"
+                                    : "Ready to Pack"
                                   : order.status.replace(/_/g, " ")}
                               </span>
                               {order.awbNumber && (

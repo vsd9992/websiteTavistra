@@ -560,14 +560,24 @@ export default function CartPage() {
                       </div>
                     ) : (
                       <div className="space-y-2">
-                        <Link
-                          href={`/checkout?mode=${
-                            isMtoTab ? "made_to_order" : "ready_stock"
-                          }${pincode ? `&pincode=${encodeURIComponent(pincode.trim())}` : ""}`}
-                          className="block w-full text-center rounded-full bg-[var(--color-ink)] py-3.5 text-xs font-semibold text-[var(--color-canvas)] hover:bg-[var(--color-charcoal)] transition-colors shadow-sm"
-                        >
-                          {isMtoTab ? "Pay Advance & Checkout" : "Proceed to Checkout"}
-                        </Link>
+                        {pinError ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="block w-full text-center rounded-full bg-[var(--color-ink)] py-3.5 text-xs font-semibold text-[var(--color-canvas)] opacity-45 cursor-not-allowed"
+                          >
+                            Enter a Serviceable PIN to Checkout
+                          </button>
+                        ) : (
+                          <Link
+                            href={`/checkout?mode=${
+                              isMtoTab ? "made_to_order" : "ready_stock"
+                            }${pincode ? `&pincode=${encodeURIComponent(pincode.trim())}` : ""}`}
+                            className="block w-full text-center rounded-full bg-[var(--color-ink)] py-3.5 text-xs font-semibold text-[var(--color-canvas)] hover:bg-[var(--color-charcoal)] transition-colors shadow-sm"
+                          >
+                            {isMtoTab ? "Pay Advance & Checkout" : "Proceed to Checkout"}
+                          </Link>
+                        )}
                         <p className="text-[11px] text-[var(--color-muted-light)] text-center">
                           {isMtoTab
                             ? "Remaining 75% balance collected after QC inspection before dispatch."

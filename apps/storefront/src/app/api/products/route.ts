@@ -106,6 +106,8 @@ export async function GET() {
         returnPolicyText:
           p.isReturnable && typeof p.returnWindowDays === "number" && p.returnWindowDays > 0
             ? `${p.returnWindowDays}-Day Return Guarantee eligible`
+            : p.primaryMode === "READY_STOCK"
+            ? "Final Sale / Non-returnable"
             : "Crafted to Order / Non-returnable",
         features: [
           `Dimensions: ${p.dimensions}`,
