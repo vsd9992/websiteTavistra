@@ -26,7 +26,7 @@ export default function NotFound() {
           </h1>
 
           <p className="text-xs sm:text-sm text-[var(--color-muted-light)] leading-relaxed max-w-lg mx-auto">
-            The edition or page you requested may have been archived, transferred to a bespoke private commission, or the URL address was misdirected. Explore our active studio works below.
+            The edition or page you requested may have been archived, transferred to a bespoke custom order, or the URL address was misdirected. Explore our active studio works below.
           </p>
 
           <div className="pt-4 flex flex-wrap items-center justify-center gap-3">

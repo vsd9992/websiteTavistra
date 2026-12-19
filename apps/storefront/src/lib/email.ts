@@ -944,7 +944,7 @@ export async function sendOrderCancelledRefundEmail(params: {
     </div>
 
     <div style="margin-top: 14px; padding: 12px; background-color: #faf9f6; border: 1px solid #edebe4; border-radius: 6px; font-size: 11px; color: #726e64;">
-      Need further assistance with this refund or wish to commission an alternative piece? Reply directly to this notification or contact our studio concierge desk at <a href="mailto:concierge@tavistra.in" style="color: #8e6c46;">concierge@tavistra.in</a>.
+      Need further assistance with this refund or wish to request a custom alternative piece? Reply directly to this notification or contact our studio concierge desk at <a href="mailto:concierge@tavistra.in" style="color: #8e6c46;">concierge@tavistra.in</a>.
     </div>
   `;
 
