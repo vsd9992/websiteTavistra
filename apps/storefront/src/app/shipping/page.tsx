@@ -81,7 +81,7 @@ export default function ShippingPolicyPage() {
                     Standard & Fragile Consignments (≤ 15 kg)
                   </span>
                   <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                    Blue Dart Fragile Surface & Delhivery Air
+                    Priority Insured Air &amp; Fragile Surface Handling
                   </h3>
                   <p className="text-xs text-[var(--color-muted-light)] leading-relaxed">
                     Routed through specialized conveyor-free handling with multi-layer honeycomb cushioning and 2-inch all-side protective offsets.
@@ -93,7 +93,7 @@ export default function ShippingPolicyPage() {
                     Heavy & Bulky Architectural Pieces (&gt; 15 kg to 55 kg)
                   </span>
                   <h3 className="font-semibold text-sm text-[var(--color-ink)]">
-                    Safeexpress / Gati Palletized B2B LTL
+                    Reinforced Timber Crate &amp; Palletized Heavy Freight
                   </h3>
                   <p className="text-xs text-[var(--color-muted-light)] leading-relaxed">
                     Shipped exclusively in custom timber crates via palletized/caged trucking networks to eliminate transit crush risk.

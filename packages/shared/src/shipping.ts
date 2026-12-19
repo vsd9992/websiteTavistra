@@ -222,7 +222,7 @@ const RATE_BRACKETS: RateBracket[] = [
     packagingTier: 'MINI',
     packagingCostRupees: 60,
     carrierTier: 'DELHIVERY_AIR',
-    carrierName: 'Delhivery Express Air',
+    carrierName: 'Compact Parcel · Priority Insured Air',
     baseRates: { ZONE_A: 50, ZONE_B: 60, ZONE_C: 75, ZONE_D: 85, ZONE_E: 115 },
   },
   // 2. Small Fragile (<= 2 kg) - e.g. Desk organisers, compact stone
@@ -231,7 +231,7 @@ const RATE_BRACKETS: RateBracket[] = [
     packagingTier: 'SMALL',
     packagingCostRupees: 130,
     carrierTier: 'BLUEDART_SURFACE',
-    carrierName: 'Blue Dart Fragile Surface',
+    carrierName: 'Standard Edition · Fragile Surface Crate',
     baseRates: { ZONE_A: 190, ZONE_B: 250, ZONE_C: 360, ZONE_D: 420, ZONE_E: 580 },
   },
   // 3. Medium Fragile (<= 6 kg) - e.g. Wall clocks, articulated desk lamps
@@ -240,7 +240,7 @@ const RATE_BRACKETS: RateBracket[] = [
     packagingTier: 'MEDIUM',
     packagingCostRupees: 280,
     carrierTier: 'BLUEDART_SURFACE',
-    carrierName: 'Blue Dart Surfaceline',
+    carrierName: 'Standard Edition · Fragile Surface Crate',
     baseRates: { ZONE_A: 350, ZONE_B: 440, ZONE_C: 620, ZONE_D: 740, ZONE_E: 1050 },
   },
   // 4. Large Fragile (<= 22 kg) - e.g. Solid brass wall mirrors in crate
@@ -249,7 +249,7 @@ const RATE_BRACKETS: RateBracket[] = [
     packagingTier: 'LARGE',
     packagingCostRupees: 650,
     carrierTier: 'SAFEEXPRESS_PALLET',
-    carrierName: 'Safeexpress Palletized Caged Freight',
+    carrierName: 'Architectural Piece · Reinforced Timber Crate',
     baseRates: { ZONE_A: 750, ZONE_B: 950, ZONE_C: 1350, ZONE_D: 1650, ZONE_E: 2600 },
   },
   // 5. Heavy / Jumbo Crated (> 22 kg up to 55 kg) - e.g. Large kinetic sculptures, balcony consoles
@@ -258,7 +258,7 @@ const RATE_BRACKETS: RateBracket[] = [
     packagingTier: 'HEAVY_CRATED',
     packagingCostRupees: 1450,
     carrierTier: 'SAFEEXPRESS_PALLET',
-    carrierName: 'Safeexpress / Gati B2B LTL Heavy',
+    carrierName: 'Heavy Architectural · Palletized Freight',
     baseRates: { ZONE_A: 1350, ZONE_B: 1700, ZONE_C: 2450, ZONE_D: 3050, ZONE_E: 4900 },
   },
 ];

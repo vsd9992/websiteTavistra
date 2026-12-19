@@ -130,7 +130,7 @@ const DEFAULT_MATRIX_RULES: {
     tierLabel: "Mini (<= 0.5 kg)",
     maxWeightGrams: 500,
     carrierTier: "DELHIVERY_AIR",
-    carrierName: "Delhivery Express Air",
+    carrierName: "Compact Parcel · Priority Insured Air",
     rates: { ZONE_A: 250, ZONE_B: 250, ZONE_C: 250, ZONE_D: 250, ZONE_E: 500 },
   },
   {
@@ -138,7 +138,7 @@ const DEFAULT_MATRIX_RULES: {
     tierLabel: "Small Fragile (<= 2 kg)",
     maxWeightGrams: 2000,
     carrierTier: "BLUEDART_SURFACE",
-    carrierName: "Blue Dart Fragile Surface",
+    carrierName: "Standard Edition · Fragile Surface Crate",
     rates: { ZONE_A: 250, ZONE_B: 500, ZONE_C: 500, ZONE_D: 750, ZONE_E: 1000 },
   },
   {
@@ -146,7 +146,7 @@ const DEFAULT_MATRIX_RULES: {
     tierLabel: "Medium Fragile (<= 6 kg)",
     maxWeightGrams: 6000,
     carrierTier: "BLUEDART_SURFACE",
-    carrierName: "Blue Dart Surfaceline",
+    carrierName: "Standard Edition · Fragile Surface Crate",
     rates: { ZONE_A: 500, ZONE_B: 750, ZONE_C: 1000, ZONE_D: 1500, ZONE_E: 2000 },
   },
   {
@@ -154,7 +154,7 @@ const DEFAULT_MATRIX_RULES: {
     tierLabel: "Large Fragile (<= 22 kg)",
     maxWeightGrams: 22000,
     carrierTier: "SAFEEXPRESS_PALLET",
-    carrierName: "Safeexpress Palletized Caged Freight",
+    carrierName: "Architectural Piece · Reinforced Timber Crate",
     rates: { ZONE_A: 1000, ZONE_B: 1500, ZONE_C: 2000, ZONE_D: 2500, ZONE_E: 4000 },
   },
   {
@@ -162,7 +162,7 @@ const DEFAULT_MATRIX_RULES: {
     tierLabel: "Heavy Crated (> 22 kg)",
     maxWeightGrams: 55000,
     carrierTier: "SAFEEXPRESS_PALLET",
-    carrierName: "Safeexpress / Gati B2B LTL Heavy",
+    carrierName: "Heavy Architectural · Palletized Freight",
     rates: { ZONE_A: 2000, ZONE_B: 2500, ZONE_C: 3000, ZONE_D: 4000, ZONE_E: 7500 },
   },
 ];
@@ -526,7 +526,7 @@ export async function calculateAuthoritativeShipping(
   const itemBreakdown: AuthoritativeShippingResult["itemBreakdown"] = [];
 
   let highestCarrierTier = "BLUEDART_SURFACE";
-  let highestCarrierName = "Blue Dart Surfaceline";
+  let highestCarrierName = "Standard Edition · Fragile Surface Crate";
   let highestProductFee = 0;
 
   for (const item of normalizedItems) {

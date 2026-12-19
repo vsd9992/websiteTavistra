@@ -92,7 +92,7 @@ export default function AccountAddressesPage() {
     try {
       const res = await fetch(`/api/pincodes/check?pincode=${cleanPin}`);
       const data = await res.json();
-      if (data.serviceable) {
+      if (data.isServiceable ?? data.serviceable) {
         setFormData((prev) => ({
           ...prev,
           pincode: cleanPin,
@@ -109,8 +109,9 @@ export default function AccountAddressesPage() {
         setPinVerified(false);
         setPinMessage({
           text:
+            data.unserviceableReason ||
             data.message ||
-            "PIN code is not currently in Tavistra&apos;s verified delivery whitelist.",
+            "PIN code is not currently in Tavistra's verified delivery whitelist.",
           isError: true,
         });
       }

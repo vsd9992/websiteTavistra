@@ -102,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshAccount = useCallback(async () => {
     try {
-      const res = await fetch("/api/account", {
+      const res = await fetch("/api/auth/session", {
         method: "GET",
         credentials: "include",
         cache: "no-store",

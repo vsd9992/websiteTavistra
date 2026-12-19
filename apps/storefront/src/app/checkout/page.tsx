@@ -93,6 +93,7 @@ function CheckoutContent() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [studioHiatus, setStudioHiatus] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
   const [completedOrder, setCompletedOrder] = useState<{
     orderId: string;
@@ -230,14 +231,18 @@ function CheckoutContent() {
     }
   }, [billingCustomer.pincode, isBillingSameAsShipping]);
 
-  // Check live system maintenance status
+  // Check live system maintenance / workshop hiatus status
   useEffect(() => {
     fetch("/api/settings")
       .then((res) => res.json())
       .then((data) => {
-        if (data && data.maintenanceMode) {
+        if (data?.maintenanceMode) {
           setMaintenanceMode(true);
-          setMaintenanceMessage(data.announcementBanner);
+          setMaintenanceMessage(data.announcementBanner || "");
+        }
+        if (data?.studioHiatus) {
+          setStudioHiatus(true);
+          setMaintenanceMessage(data.announcementBanner || "");
         }
       })
       .catch(() => {});
@@ -245,6 +250,7 @@ function CheckoutContent() {
 
   const isFormValid =
     !maintenanceMode &&
+    !studioHiatus &&
     emailValidation.isValid &&
     mobileValidation.isValid &&
     isNameValid &&
@@ -1537,14 +1543,18 @@ function CheckoutContent() {
                   <strong>Order Rejected:</strong> {checkoutError}
                 </div>
               )}
-              {maintenanceMode && (
+              {(maintenanceMode || studioHiatus) && (
                 <div className="rounded-xl border border-rose-300 bg-rose-50/90 p-4 text-xs text-rose-950 space-y-1">
                   <span className="font-semibold block text-rose-950">
-                    Workshop Operations & Maintenance Notice:
+                    {studioHiatus && !maintenanceMode
+                      ? "Studio Workshop Hiatus Notice:"
+                      : "System Maintenance Notice:"}
                   </span>
                   <p className="text-[11px] text-rose-900 leading-relaxed">
                     {maintenanceMessage ||
-                      "Order placement is temporarily frozen for scheduled workshop maintenance & annual calibration. Browsing and project inquiries remain active."}
+                      (studioHiatus && !maintenanceMode
+                        ? "Order placement is temporarily paused while our workshop is on hiatus. Browsing and project inquiries remain active."
+                        : "Order placement is temporarily paused for routine studio system maintenance. Browsing and project inquiries remain active.")}
                   </p>
                 </div>
               )}
@@ -1563,8 +1573,10 @@ function CheckoutContent() {
                     </svg>
                     Processing Secure Payment...
                   </>
-                ) : maintenanceMode ? (
+                ) : studioHiatus && !maintenanceMode ? (
                   "Checkout Suspended (Workshop Hiatus)"
+                ) : maintenanceMode ? (
+                  "Checkout Suspended (System Maintenance)"
                 ) : modeParam === "MADE_TO_ORDER" ? (
                   `Pay 25% Advance (${formatPrice(amountPayableNowPaise)})`
                 ) : (
@@ -1578,9 +1590,14 @@ function CheckoutContent() {
                     Required to activate payment button:
                   </span>
                   <ul className="list-disc pl-4 space-y-0.5 text-[10px] text-amber-800">
+                    {studioHiatus && !maintenanceMode && (
+                      <li className="font-semibold text-rose-900">
+                        Checkout is temporarily paused during studio workshop hiatus
+                      </li>
+                    )}
                     {maintenanceMode && (
                       <li className="font-semibold text-rose-900">
-                        Checkout is temporarily paused during workshop maintenance
+                        Checkout is temporarily paused for routine system maintenance
                       </li>
                     )}
                     {!isNameValid && <li>Enter full legal name (at least 2 characters)</li>}

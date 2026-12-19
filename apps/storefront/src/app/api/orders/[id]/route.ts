@@ -290,7 +290,7 @@ export async function PATCH(
         );
       }
 
-      const finalCarrier = (carrierName && String(carrierName).trim()) || order.carrierName || "Blue Dart Fragile Surface";
+      const finalCarrier = (carrierName && String(carrierName).trim()) || order.carrierName || "Assigned Insured Courier";
       const finalAwb = String(awbNumber).trim().toUpperCase();
 
       const updated = await prisma.$transaction(async (tx) => {

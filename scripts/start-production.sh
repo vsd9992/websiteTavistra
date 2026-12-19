@@ -28,6 +28,26 @@ if [ ! -x "$STOREFRONT_BIN" ] || [ ! -x "$ADMIN_BIN" ]; then
   exit 1
 fi
 
+# Ensure Docker database/mail dependencies are running and wait for PostgreSQL port 5433
+if command -v docker >/dev/null 2>&1; then
+  docker start tavistra-postgres tavistra-mailpit >/dev/null 2>&1 || true
+fi
+if command -v pg_isready >/dev/null 2>&1; then
+  echo "Waiting for PostgreSQL on 127.0.0.1:5433..."
+  PG_READY=0
+  for _ in $(seq 1 30); do
+    if pg_isready -h 127.0.0.1 -p 5433 >/dev/null 2>&1; then
+      PG_READY=1
+      echo "READY: PostgreSQL accepting connections on 127.0.0.1:5433"
+      break
+    fi
+    sleep 1
+  done
+  if [ "$PG_READY" -ne 1 ]; then
+    echo "WARNING: PostgreSQL did not respond on 127.0.0.1:5433 within 30s; proceeding to start apps anyway." >&2
+  fi
+fi
+
 echo "Starting Tavistra Storefront on port 3001..."
 (
   cd "$ROOT_DIR/apps/storefront"

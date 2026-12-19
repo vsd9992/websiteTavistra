@@ -154,6 +154,7 @@ export default function App() {
   const [stockMovements, setStockMovements] = useState<StockMovementRecord[]>([]);
   const [proposals, setProposals] = useState<AdminProposal[]>([]);
   const [appliedMigrationsCount, setAppliedMigrationsCount] = useState<number | null>(null);
+  const [schemaModelsCount, setSchemaModelsCount] = useState<number | null>(null);
   const [deliverySlipOrder, setDeliverySlipOrder] = useState<AdminOrder | null>(null);
   const [isSimulatingReply, setIsSimulatingReply] = useState(false);
   const [simReplyInput, setSimReplyInput] = useState("");
@@ -565,6 +566,7 @@ export default function App() {
         studioHiatus?: boolean;
         announcementBanner?: string;
         appliedMigrationsCount?: number | null;
+        schemaModelsCount?: number | null;
         settings?: Record<string, string>;
       }>("/api/admin/settings").then((d) => {
         if (typeof d.maintenanceMode === "boolean") setMaintenanceMode(d.maintenanceMode);
@@ -572,6 +574,9 @@ export default function App() {
         if (d.announcementBanner) setAnnouncementBanner(d.announcementBanner);
         if (typeof d.appliedMigrationsCount === "number") {
           setAppliedMigrationsCount(d.appliedMigrationsCount);
+        }
+        if (typeof d.schemaModelsCount === "number") {
+          setSchemaModelsCount(d.schemaModelsCount);
         }
         if (d.settings?.["INVOICE_SELLER_DETAILS"]) {
           try {
@@ -10235,11 +10240,6 @@ export default function App() {
                     <div>
                       <strong className="ink-primary block text-[11px]">TAV-07 30-Day Price Guarantee</strong>
                       <p className="text-[10px] ink-secondary leading-relaxed">
-                        Material quotes, crating fees, and unit prices remain strictly fixed for 30 calendar days from the date of quotation issue.
-                      </p>
-                    </div>
-                  </div>
-
                   <div className="p-2.5 rounded-xl surface-sub border border-theme flex gap-2.5">
                     <span className="ink-accent font-mono font-bold text-xs shrink-0 mt-0.5">02</span>
                     <div>
@@ -11849,6 +11849,8 @@ export default function App() {
                     <span className="font-mono ink-success font-semibold">
                       {appliedMigrationsCount !== null
                         ? `${appliedMigrationsCount} Applied (Prisma PostgreSQL)`
+                        : schemaModelsCount !== null
+                        ? `${schemaModelsCount} PostgreSQL Tables Synced (Prisma)`
                         : backendStatus === "connected"
                         ? "Prisma Schema Synced (Live PostgreSQL)"
                         : "Checking Prisma Migrations..."}

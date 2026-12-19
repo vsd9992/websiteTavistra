@@ -43,6 +43,8 @@ export function ProductCard({ product }: ProductCardProps) {
           <img
             src={product.primaryImageUrl!}
             alt={product.name}
+            width={600}
+            height={750}
             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             loading="lazy"
           />

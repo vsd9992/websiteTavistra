@@ -443,7 +443,7 @@ async function main() {
       status: 'DISPATCHED',
       confirmedAt: new Date(Date.now() - 4 * 86400000),
       dispatchedAt: new Date(Date.now() - 1 * 86400000),
-      carrierName: 'Blue Dart Fragile Surface',
+      carrierName: 'Standard Edition · Fragile Surface Crate',
       trackingNumber: 'BD-DEL-89472911',
       items: {
         create: [
@@ -532,7 +532,7 @@ async function main() {
       confirmedAt: new Date(Date.now() - 14 * 86400000),
       productionStartedAt: new Date(Date.now() - 6 * 86400000),
       productionCompletedAt: new Date(Date.now() - 1 * 86400000),
-      carrierName: 'Blue Dart Fragile Surface',
+      carrierName: 'Standard Edition · Fragile Surface Crate',
       qcNotes: 'Hand-beveled edges verified. Brass brushed patina uniform and sealed with aerospace microcrystalline wax.',
       qcImages: JSON.stringify([
         'https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80',
